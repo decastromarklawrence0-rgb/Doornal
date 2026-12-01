@@ -1,9 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
-
 
 package com.mycompany.doornal;
 
@@ -15,8 +9,8 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
+import java.util.List;
 
 public class MoodInsightsPanel extends JPanel {
 
@@ -29,8 +23,9 @@ public class MoodInsightsPanel extends JPanel {
     private final Color MAUVE = new Color(193, 137, 175);
     private final Color DEEP_PLUM = new Color(41, 34, 63);
 
+    // Only the six main emotions and Others are displayed.
     private final String[] emotions = {
-        "Happy", "Sad", "Tired", "Envy", "Fear", "Angry"
+        "Happy", "Sad", "Tired", "Envy", "Fear", "Angry", "Others"
     };
 
     private final Map<String, Integer> emotionCounts =
@@ -39,18 +34,26 @@ public class MoodInsightsPanel extends JPanel {
     private final Map<String, EmotionRow> emotionRows =
             new LinkedHashMap<>();
 
-    private boolean monthlyMode = false;
+    private final Set<LocalDate> trackedDates = new HashSet<>();
+
+    private enum ViewMode {
+        WEEKLY,
+        MONTHLY,
+        YEARLY
+    }
+
+    private ViewMode currentMode = ViewMode.WEEKLY;
 
     private JLabel totalValue;
     private JLabel topMoodValue;
     private JLabel daysValue;
     private JLabel topMoodDescription;
-    private JLabel periodDescription;
     private JLabel chartSubtitle;
     private JLabel insightMessage;
 
     private JButton weeklyButton;
     private JButton monthlyButton;
+    private JButton yearlyButton;
 
     private JPanel distributionContainer;
 
@@ -67,8 +70,6 @@ public class MoodInsightsPanel extends JPanel {
         refreshStats();
     }
 
-    // INITIALIZE EMOTION COUNTS
-
     private void initializeEmotionCounts() {
 
         emotionCounts.clear();
@@ -78,16 +79,6 @@ public class MoodInsightsPanel extends JPanel {
         }
     }
 
-    // MAIN INTERFACE
-
-    private void buildInterface() {
-
-        add(createHeader(), BorderLayout.NORTH);
-        add(createMainContent(), BorderLayout.CENTER);
-    }
-
-    // HEADER
-
     private JPanel createHeader() {
 
         JPanel header = new JPanel(new BorderLayout(15, 10));
@@ -95,20 +86,15 @@ public class MoodInsightsPanel extends JPanel {
 
         JPanel titlePanel = new JPanel();
         titlePanel.setOpaque(false);
-
-        titlePanel.setLayout(
-                new BoxLayout(titlePanel, BoxLayout.Y_AXIS)
-        );
+        titlePanel.setLayout(new BoxLayout(titlePanel, BoxLayout.Y_AXIS));
 
         JLabel title = new JLabel("Mood Insights");
-
         title.setFont(new Font("Arial", Font.BOLD, 31));
         title.setForeground(DEEP_PLUM);
 
         JLabel subtitle = new JLabel(
                 "A little overview of how you've been feeling"
         );
-
         subtitle.setFont(new Font("Arial", Font.PLAIN, 13));
         subtitle.setForeground(new Color(105, 89, 124));
 
@@ -116,35 +102,22 @@ public class MoodInsightsPanel extends JPanel {
         titlePanel.add(Box.createVerticalStrut(5));
         titlePanel.add(subtitle);
 
-        // WEEKLY AND MONTHLY BUTTONS
-
         JPanel modePanel = new JPanel(
                 new FlowLayout(FlowLayout.RIGHT, 8, 5)
         );
-
         modePanel.setOpaque(false);
 
         weeklyButton = new ModeButton("Weekly");
         monthlyButton = new ModeButton("Monthly");
+        yearlyButton = new ModeButton("Yearly");
 
-        weeklyButton.addActionListener(e -> {
-
-            monthlyMode = false;
-            updateModeButtons();
-            refreshStats();
-
-        });
-
-        monthlyButton.addActionListener(e -> {
-
-            monthlyMode = true;
-            updateModeButtons();
-            refreshStats();
-
-        });
+        weeklyButton.addActionListener(e -> changeMode(ViewMode.WEEKLY));
+        monthlyButton.addActionListener(e -> changeMode(ViewMode.MONTHLY));
+        yearlyButton.addActionListener(e -> changeMode(ViewMode.YEARLY));
 
         modePanel.add(weeklyButton);
         modePanel.add(monthlyButton);
+        modePanel.add(yearlyButton);
 
         updateModeButtons();
 
@@ -154,23 +127,25 @@ public class MoodInsightsPanel extends JPanel {
         return header;
     }
 
-    // MAIN CONTENT
+    private void changeMode(ViewMode mode) {
+        currentMode = mode;
+        updateModeButtons();
+        refreshStats();
+    }
+
+    private void buildInterface() {
+
+        add(createHeader(), BorderLayout.NORTH);
+        add(createMainContent(), BorderLayout.CENTER);
+    }
 
     private JPanel createMainContent() {
 
         JPanel content = new JPanel();
         content.setOpaque(false);
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
 
-        content.setLayout(
-                new BoxLayout(content, BoxLayout.Y_AXIS)
-        );
-
-        // SUMMARY CARDS
-
-        JPanel summaryPanel = new JPanel(
-                new GridLayout(1, 3, 15, 0)
-        );
-
+        JPanel summaryPanel = new JPanel(new GridLayout(1, 3, 15, 0));
         summaryPanel.setOpaque(false);
         summaryPanel.setMaximumSize(
                 new Dimension(Integer.MAX_VALUE, 125)
@@ -206,8 +181,6 @@ public class MoodInsightsPanel extends JPanel {
         content.add(summaryPanel);
         content.add(Box.createVerticalStrut(18));
 
-        // DISTRIBUTION CARD
-
         GlassCard distributionCard = new GlassCard(
                 new BorderLayout(10, 15)
         );
@@ -216,32 +189,19 @@ public class MoodInsightsPanel extends JPanel {
                 new EmptyBorder(20, 24, 20, 24)
         );
 
-        JPanel chartHeader = new JPanel(
-                new BorderLayout(5, 5)
-        );
-
+        JPanel chartHeader = new JPanel(new BorderLayout(5, 5));
         chartHeader.setOpaque(false);
 
         JLabel chartTitle = new JLabel("Emotion Distribution");
-
-        chartTitle.setFont(
-                new Font("Arial", Font.BOLD, 19)
-        );
-
+        chartTitle.setFont(new Font("Arial", Font.BOLD, 19));
         chartTitle.setForeground(DEEP_PLUM);
 
         chartSubtitle = new JLabel("Your saved emotions this week");
-
-        chartSubtitle.setFont(
-                new Font("Arial", Font.PLAIN, 12)
-        );
-
+        chartSubtitle.setFont(new Font("Arial", Font.PLAIN, 12));
         chartSubtitle.setForeground(new Color(112, 97, 129));
 
         JPanel chartTitlePanel = new JPanel();
-
         chartTitlePanel.setOpaque(false);
-
         chartTitlePanel.setLayout(
                 new BoxLayout(chartTitlePanel, BoxLayout.Y_AXIS)
         );
@@ -251,78 +211,46 @@ public class MoodInsightsPanel extends JPanel {
         chartTitlePanel.add(chartSubtitle);
 
         chartHeader.add(chartTitlePanel, BorderLayout.CENTER);
-
-        distributionCard.add(
-                chartHeader,
-                BorderLayout.NORTH
-        );
+        distributionCard.add(chartHeader, BorderLayout.NORTH);
 
         distributionContainer = new JPanel();
-
         distributionContainer.setOpaque(false);
-
         distributionContainer.setLayout(
-                new BoxLayout(
-                        distributionContainer,
-                        BoxLayout.Y_AXIS
-                )
+                new BoxLayout(distributionContainer, BoxLayout.Y_AXIS)
         );
 
-        for (String emotion : emotions) {
-
-            EmotionRow row = new EmotionRow(
-                    emotion,
-                    getEmotionColor(emotion)
-            );
-
-            emotionRows.put(emotion, row);
-
-            distributionContainer.add(row);
-            distributionContainer.add(
-                    Box.createVerticalStrut(13)
-            );
-        }
-
-        distributionCard.add(
-                distributionContainer,
-                BorderLayout.CENTER
+        JScrollPane distributionScroll = new JScrollPane(
+                distributionContainer
         );
 
-        // INSIGHT MESSAGE
+        distributionScroll.setBorder(null);
+        distributionScroll.setOpaque(false);
+        distributionScroll.getViewport().setOpaque(false);
+        distributionScroll.getVerticalScrollBar().setUnitIncrement(14);
+        distributionScroll.setHorizontalScrollBarPolicy(
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+        );
+
+        distributionCard.add(distributionScroll, BorderLayout.CENTER);
 
         insightMessage = new JLabel(
                 "Your mood story will appear here."
         );
-
-        insightMessage.setFont(
-                new Font("Arial", Font.BOLD, 13)
-        );
-
+        insightMessage.setFont(new Font("Arial", Font.BOLD, 13));
         insightMessage.setForeground(DEEP_PLUM);
 
-        GlassCard insightCard = new GlassCard(
-                new BorderLayout()
-        );
-
-        insightCard.setBorder(
-                new EmptyBorder(15, 20, 15, 20)
-        );
-
-        insightCard.add(
-                insightMessage,
-                BorderLayout.CENTER
-        );
+        GlassCard insightCard = new GlassCard(new BorderLayout());
+        insightCard.setBorder(new EmptyBorder(15, 20, 15, 20));
+        insightCard.add(insightMessage, BorderLayout.CENTER);
 
         content.add(distributionCard);
         content.add(Box.createVerticalStrut(15));
         content.add(insightCard);
 
         JScrollPane scrollPane = new JScrollPane(content);
-
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
-
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         scrollPane.setHorizontalScrollBarPolicy(
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
@@ -335,56 +263,29 @@ public class MoodInsightsPanel extends JPanel {
         return wrapper;
     }
 
-    // SUMMARY CARD CREATOR
-
     private GlassCard createSummaryCard(
             String heading,
             String value,
             String description) {
 
-        GlassCard card = new GlassCard(
-                new BorderLayout(5, 8)
-        );
-
-        card.setBorder(
-                new EmptyBorder(15, 17, 15, 17)
-        );
+        GlassCard card = new GlassCard(new BorderLayout(5, 8));
+        card.setBorder(new EmptyBorder(15, 17, 15, 17));
 
         JPanel inside = new JPanel();
-
         inside.setOpaque(false);
-
-        inside.setLayout(
-                new BoxLayout(inside, BoxLayout.Y_AXIS)
-        );
+        inside.setLayout(new BoxLayout(inside, BoxLayout.Y_AXIS));
 
         JLabel headingLabel = new JLabel(heading);
-
-        headingLabel.setFont(
-                new Font("Arial", Font.BOLD, 10)
-        );
-
-        headingLabel.setForeground(
-                new Color(112, 97, 129)
-        );
+        headingLabel.setFont(new Font("Arial", Font.BOLD, 10));
+        headingLabel.setForeground(new Color(112, 97, 129));
 
         JLabel valueLabel = new JLabel(value);
-
-        valueLabel.setFont(
-                new Font("Arial", Font.BOLD, 25)
-        );
-
+        valueLabel.setFont(new Font("Arial", Font.BOLD, 25));
         valueLabel.setForeground(DEEP_PLUM);
 
         JLabel descriptionLabel = new JLabel(description);
-
-        descriptionLabel.setFont(
-                new Font("Arial", Font.PLAIN, 10)
-        );
-
-        descriptionLabel.setForeground(
-                new Color(112, 97, 129)
-        );
+        descriptionLabel.setFont(new Font("Arial", Font.PLAIN, 10));
+        descriptionLabel.setForeground(new Color(112, 97, 129));
 
         inside.add(headingLabel);
         inside.add(Box.createVerticalStrut(8));
@@ -400,55 +301,62 @@ public class MoodInsightsPanel extends JPanel {
         return card;
     }
 
+    // =========================================
     // REFRESH STATISTICS
-    // Called whenever the user opens Mood Insights.
+    // =========================================
 
     public void refreshStats() {
 
         initializeEmotionCounts();
+        trackedDates.clear();
 
         LocalDate today = LocalDate.now();
-
         LocalDate startDate;
         LocalDate endDate;
 
-        if (monthlyMode) {
+        if (currentMode == ViewMode.WEEKLY) {
 
-            YearMonth month = YearMonth.from(today);
+            startDate = today.with(DayOfWeek.MONDAY);
+            endDate = startDate.plusDays(6);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern("MMM dd");
+
+            currentPeriod = startDate.format(formatter)
+                    + " - "
+                    + endDate.format(formatter)
+                    + ", "
+                    + endDate.getYear();
+
+        } else if (currentMode == ViewMode.MONTHLY) {
+
+            YearMonth month = YearMonth.now();
 
             startDate = month.atDay(1);
             endDate = month.atEndOfMonth();
 
             currentPeriod = month.getMonth().getDisplayName(
                     java.time.format.TextStyle.FULL,
-                    java.util.Locale.ENGLISH
+                    Locale.ENGLISH
             ) + " " + month.getYear();
 
         } else {
 
-            startDate = today.with(
-                    java.time.DayOfWeek.MONDAY
-            );
+            int year = today.getYear();
 
-            endDate = startDate.plusDays(6);
+            startDate = LocalDate.of(year, 1, 1);
+            endDate = LocalDate.of(year, 12, 31);
 
-            DateTimeFormatter formatter =
-                    DateTimeFormatter.ofPattern("MMM dd");
-
-            currentPeriod =
-                    startDate.format(formatter)
-                    + " - "
-                    + endDate.format(formatter)
-                    + ", "
-                    + endDate.getYear();
+            currentPeriod = String.valueOf(year);
         }
 
         readEmotionFiles(startDate, endDate);
-
         updateStatistics();
     }
 
-    // READ ACTUAL SAVED EMOTION FILES
+    // =========================================
+    // READ MULTIPLE AND LEGACY EMOTION FILES
+    // =========================================
 
     private void readEmotionFiles(
             LocalDate startDate,
@@ -471,15 +379,11 @@ public class MoodInsightsPanel extends JPanel {
         }
 
         try (DirectoryStream<Path> files =
-                     Files.newDirectoryStream(
-                             journalFolder,
-                             "*.emotion"
-                     )) {
+                     Files.newDirectoryStream(journalFolder, "*.emotion")) {
 
             for (Path file : files) {
 
-                String fileName =
-                        file.getFileName().toString();
+                String fileName = file.getFileName().toString();
 
                 if (!fileName.endsWith(".emotion")) {
                     continue;
@@ -492,37 +396,102 @@ public class MoodInsightsPanel extends JPanel {
 
                 try {
 
-                    LocalDate savedDate =
-                            LocalDate.parse(dateText);
+                    LocalDate savedDate = LocalDate.parse(dateText);
 
                     if (savedDate.isBefore(startDate)
                             || savedDate.isAfter(endDate)) {
                         continue;
                     }
 
-                    String savedEmotion =
-                            Files.readString(file).trim();
+                    String saved = Files.readString(file);
+                    List<String> savedEmotions = parseEmotions(saved);
 
-                    if (emotionCounts.containsKey(savedEmotion)) {
+                    if (!savedEmotions.isEmpty()) {
 
-                        emotionCounts.put(
-                                savedEmotion,
-                                emotionCounts.get(savedEmotion) + 1
-                        );
+                        trackedDates.add(savedDate);
+
+                        for (String emotion : savedEmotions) {
+
+                            String category = getStatisticsCategory(emotion);
+
+                            emotionCounts.put(
+                                    category,
+                                    emotionCounts.getOrDefault(category, 0) + 1
+                            );
+                        }
                     }
 
                 } catch (Exception ignored) {
-                    // Ignore files that do not contain a valid date.
+                    // Ignore invalid dates or unreadable files.
                 }
             }
 
         } catch (IOException e) {
-
             e.printStackTrace();
         }
     }
 
+    private List<String> parseEmotions(String saved) {
+
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+
+        if (saved == null || saved.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        for (String value : saved.split("\\|")) {
+
+            String emotion = value.trim();
+
+            if (emotion.isEmpty()) {
+                continue;
+            }
+
+            boolean duplicate = false;
+
+            for (String existing : result) {
+                if (existing.equalsIgnoreCase(emotion)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+
+            if (!duplicate) {
+                result.add(emotion);
+            }
+        }
+
+        return new ArrayList<>(result);
+    }
+
+    // =========================================
+    // GROUP CUSTOM EMOTIONS UNDER OTHERS
+    // =========================================
+
+    private String getStatisticsCategory(String emotion) {
+
+        if (emotion == null || emotion.trim().isEmpty()) {
+            return "Others";
+        }
+
+        for (String mainEmotion : emotions) {
+
+            if (mainEmotion.equalsIgnoreCase("Others")) {
+                continue;
+            }
+
+            if (mainEmotion.equalsIgnoreCase(emotion.trim())) {
+                return mainEmotion;
+            }
+        }
+
+        // Any emotion outside the six main emotions is counted as Others.
+        return "Others";
+    }
+
+    // =========================================
     // UPDATE ALL DISPLAYED STATISTICS
+    // =========================================
 
     private void updateStatistics() {
 
@@ -531,32 +500,25 @@ public class MoodInsightsPanel extends JPanel {
 
         String mostFrequentEmotion = "No data";
 
-        for (String emotion : emotions) {
+        for (Map.Entry<String, Integer> entry : emotionCounts.entrySet()) {
 
-            int count = emotionCounts.get(emotion);
-
+            int count = entry.getValue();
             total += count;
 
             if (count > highestCount) {
-
                 highestCount = count;
-                mostFrequentEmotion = emotion;
+                mostFrequentEmotion = entry.getKey();
             }
         }
 
         totalValue.setText(String.valueOf(total));
-
-        daysValue.setText(String.valueOf(total));
-
+        daysValue.setText(String.valueOf(trackedDates.size()));
         topMoodValue.setText(mostFrequentEmotion);
 
         if (total == 0) {
 
             topMoodValue.setText("No data");
-
-            topMoodDescription.setText(
-                    "No saved emotions yet"
-            );
+            topMoodDescription.setText("No saved emotions yet");
 
             insightMessage.setText(
                     "Your mood story will appear here once you save an emotion."
@@ -582,10 +544,19 @@ public class MoodInsightsPanel extends JPanel {
         }
 
         chartSubtitle.setText(
-                monthlyMode
-                ? "Your saved emotions for " + currentPeriod
-                : "Your saved emotions for " + currentPeriod
+                "Your saved emotions for " + currentPeriod
         );
+
+        updateEmotionRows();
+
+        revalidate();
+        repaint();
+    }
+
+    private void updateEmotionRows() {
+
+        distributionContainer.removeAll();
+        emotionRows.clear();
 
         int maxCount = 0;
 
@@ -593,48 +564,56 @@ public class MoodInsightsPanel extends JPanel {
             maxCount = Math.max(maxCount, count);
         }
 
-        for (String emotion : emotions) {
+        for (Map.Entry<String, Integer> entry : emotionCounts.entrySet()) {
 
-            EmotionRow row = emotionRows.get(emotion);
+            String emotion = entry.getKey();
+            int count = entry.getValue();
 
-            if (row != null) {
+            EmotionRow row = new EmotionRow(
+                    emotion,
+                    getEmotionColor(emotion)
+            );
 
-                row.updateCount(
-                        emotionCounts.get(emotion),
-                        maxCount
-                );
-            }
+            row.updateCount(count, maxCount);
+
+            emotionRows.put(emotion, row);
+
+            distributionContainer.add(row);
+            distributionContainer.add(Box.createVerticalStrut(13));
         }
 
-        revalidate();
-        repaint();
+        distributionContainer.revalidate();
+        distributionContainer.repaint();
     }
 
-    // WEEKLY / MONTHLY BUTTON STYLE
+    // =========================================
+    // MODE BUTTONS
+    // =========================================
 
     private void updateModeButtons() {
 
-        if (weeklyButton == null || monthlyButton == null) {
-            return;
-        }
-
         styleModeButton(
                 weeklyButton,
-                !monthlyMode
+                currentMode == ViewMode.WEEKLY
         );
 
         styleModeButton(
                 monthlyButton,
-                monthlyMode
+                currentMode == ViewMode.MONTHLY
+        );
+
+        styleModeButton(
+                yearlyButton,
+                currentMode == ViewMode.YEARLY
         );
     }
 
-    private void styleModeButton(
-            JButton button,
-            boolean selected) {
+    private void styleModeButton(JButton button, boolean selected) {
 
-        button.putClientProperty("selected", selected);
-        button.repaint();
+        if (button != null) {
+            button.putClientProperty("selected", selected);
+            button.repaint();
+        }
     }
 
     private class ModeButton extends JButton {
@@ -643,29 +622,19 @@ public class MoodInsightsPanel extends JPanel {
 
             super(text);
 
-            setFont(
-                    new Font("Arial", Font.BOLD, 12)
-            );
-
-            setPreferredSize(
-                    new Dimension(95, 38)
-            );
-
+            setFont(new Font("Arial", Font.BOLD, 12));
+            setPreferredSize(new Dimension(95, 38));
             setFocusPainted(false);
             setBorderPainted(false);
             setContentAreaFilled(false);
             setOpaque(false);
-
-            setCursor(
-                    new Cursor(Cursor.HAND_CURSOR)
-            );
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
         }
 
         @Override
         protected void paintComponent(Graphics g) {
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON
@@ -675,86 +644,83 @@ public class MoodInsightsPanel extends JPanel {
                     getClientProperty("selected")
             );
 
-            RoundRectangle2D shape =
-                    new RoundRectangle2D.Float(
-                            1, 1,
-                            getWidth() - 3,
-                            getHeight() - 3,
-                            22, 22
-                    );
+            RoundRectangle2D shape = new RoundRectangle2D.Float(
+                    1, 1,
+                    getWidth() - 3,
+                    getHeight() - 3,
+                    22, 22
+            );
 
             if (selected) {
 
-                g2.setPaint(
-                        new GradientPaint(
-                                0, 0, PURPLE,
-                                getWidth(), getHeight(), MAUVE
-                        )
-                );
+                g2.setPaint(new GradientPaint(
+                        0, 0, PURPLE,
+                        getWidth(), getHeight(), MAUVE
+                ));
 
                 g2.fill(shape);
-
-                g2.setColor(
-                        new Color(255, 255, 255, 190)
-                );
-
+                g2.setColor(new Color(255, 255, 255, 190));
                 g2.draw(shape);
 
                 setForeground(Color.WHITE);
 
             } else {
 
-                g2.setColor(
-                        new Color(255, 255, 255, 145)
-                );
-
+                g2.setColor(new Color(255, 255, 255, 145));
                 g2.fill(shape);
 
-                g2.setColor(
-                        new Color(255, 255, 255, 220)
-                );
-
+                g2.setColor(new Color(255, 255, 255, 220));
                 g2.draw(shape);
 
                 setForeground(DEEP_PLUM);
             }
 
             g2.dispose();
-
             super.paintComponent(g);
         }
     }
 
-    // EMOTION COLOR
+    // =========================================
+    // EMOTION COLORS
+    // =========================================
 
     private Color getEmotionColor(String emotion) {
 
-        switch (emotion) {
+        if (emotion == null) {
+            return PURPLE;
+        }
 
-            case "Happy":
+        switch (emotion.toLowerCase(Locale.ROOT)) {
+
+            case "happy":
                 return new Color(255, 224, 145);
 
-            case "Sad":
+            case "sad":
                 return new Color(166, 205, 244);
 
-            case "Tired":
+            case "tired":
                 return new Color(205, 205, 215);
 
-            case "Envy":
+            case "envy":
                 return new Color(174, 218, 180);
 
-            case "Fear":
+            case "fear":
                 return new Color(202, 184, 232);
 
-            case "Angry":
+            case "angry":
                 return new Color(244, 174, 177);
+
+            case "others":
+                return MAUVE;
 
             default:
                 return PURPLE;
         }
     }
 
+    // =========================================
     // EMOTION DISTRIBUTION ROW
+    // =========================================
 
     private class EmotionRow extends JPanel {
 
@@ -764,9 +730,7 @@ public class MoodInsightsPanel extends JPanel {
         private JLabel countLabel;
         private MoodBar moodBar;
 
-        public EmotionRow(
-                String emotion,
-                Color emotionColor) {
+        public EmotionRow(String emotion, Color emotionColor) {
 
             this.emotion = emotion;
             this.emotionColor = emotionColor;
@@ -774,43 +738,21 @@ public class MoodInsightsPanel extends JPanel {
             setOpaque(false);
             setLayout(new BorderLayout(12, 0));
 
-            setPreferredSize(
-                    new Dimension(500, 31)
-            );
-
-            setMaximumSize(
-                    new Dimension(Integer.MAX_VALUE, 31)
-            );
+            setPreferredSize(new Dimension(500, 31));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 31));
 
             JLabel nameLabel = new JLabel(emotion);
-
-            nameLabel.setFont(
-                    new Font("Arial", Font.BOLD, 12)
-            );
-
+            nameLabel.setFont(new Font("Arial", Font.BOLD, 12));
             nameLabel.setForeground(DEEP_PLUM);
-
-            nameLabel.setPreferredSize(
-                    new Dimension(75, 25)
-            );
+            nameLabel.setPreferredSize(new Dimension(105, 25));
 
             moodBar = new MoodBar(emotionColor);
 
             countLabel = new JLabel("0");
-
-            countLabel.setFont(
-                    new Font("Arial", Font.BOLD, 12)
-            );
-
+            countLabel.setFont(new Font("Arial", Font.BOLD, 12));
             countLabel.setForeground(DEEP_PLUM);
-
-            countLabel.setHorizontalAlignment(
-                    SwingConstants.RIGHT
-            );
-
-            countLabel.setPreferredSize(
-                    new Dimension(35, 25)
-            );
+            countLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+            countLabel.setPreferredSize(new Dimension(35, 25));
 
             add(nameLabel, BorderLayout.WEST);
             add(moodBar, BorderLayout.CENTER);
@@ -822,14 +764,14 @@ public class MoodInsightsPanel extends JPanel {
             countLabel.setText(String.valueOf(count));
 
             moodBar.setProgress(
-                    maximum == 0
-                    ? 0
-                    : count / (double) maximum
+                    maximum == 0 ? 0 : count / (double) maximum
             );
         }
     }
 
+    // =========================================
     // CUSTOM MOOD BAR
+    // =========================================
 
     private class MoodBar extends JPanel {
 
@@ -840,19 +782,12 @@ public class MoodInsightsPanel extends JPanel {
 
             barColor = color;
             setOpaque(false);
-
-            setPreferredSize(
-                    new Dimension(200, 25)
-            );
+            setPreferredSize(new Dimension(200, 25));
         }
 
         public void setProgress(double value) {
 
-            progress = Math.max(
-                    0,
-                    Math.min(1, value)
-            );
-
+            progress = Math.max(0, Math.min(1, value));
             repaint();
         }
 
@@ -862,7 +797,6 @@ public class MoodInsightsPanel extends JPanel {
             super.paintComponent(g);
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON
@@ -870,43 +804,25 @@ public class MoodInsightsPanel extends JPanel {
 
             int width = getWidth();
             int height = 12;
-
             int y = (getHeight() - height) / 2;
 
-            // TRACK
+            g2.setColor(new Color(255, 255, 255, 180));
+            g2.fillRoundRect(0, y, width, height, 20, 20);
 
-            g2.setColor(
-                    new Color(255, 255, 255, 180)
-            );
-
-            g2.fillRoundRect(
-                    0, y,
-                    width,
-                    height,
-                    20, 20
-            );
-
-            // PROGRESS
-
-            int progressWidth = (int) (
-                    width * progress
-            );
+            int progressWidth = (int) (width * progress);
 
             if (progressWidth > 0) {
 
-                g2.setPaint(
-                        new GradientPaint(
-                                0, y,
-                                barColor,
-                                progressWidth, y + height,
-                                barColor.darker()
-                        )
-                );
+                g2.setPaint(new GradientPaint(
+                        0, y,
+                        barColor,
+                        progressWidth, y + height,
+                        barColor.darker()
+                ));
 
                 g2.fillRoundRect(
                         0, y,
-                        progressWidth,
-                        height,
+                        progressWidth, height,
                         20, 20
                 );
             }
@@ -915,14 +831,14 @@ public class MoodInsightsPanel extends JPanel {
         }
     }
 
+    // =========================================
     // GLASS CARD
+    // =========================================
 
     private class GlassCard extends JPanel {
 
         public GlassCard(LayoutManager layout) {
-
             super(layout);
-
             setOpaque(false);
         }
 
@@ -932,7 +848,6 @@ public class MoodInsightsPanel extends JPanel {
             super.paintComponent(g);
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON
@@ -941,85 +856,35 @@ public class MoodInsightsPanel extends JPanel {
             int w = getWidth();
             int h = getHeight();
 
-            // SOFT SHADOW
+            g2.setColor(new Color(65, 48, 92, 22));
+            g2.fillRoundRect(4, 7, w - 9, h - 12, 28, 28);
 
-            g2.setColor(
-                    new Color(65, 48, 92, 22)
-            );
-
-            g2.fillRoundRect(
-                    4, 7,
-                    w - 9,
-                    h - 12,
-                    28, 28
-            );
-
-            // GLASS BODY
-
-            g2.setPaint(
-                    new GradientPaint(
-                            0, 0,
-                            new Color(255, 255, 255, 205),
-                            w, h,
-                            new Color(255, 255, 255, 105)
-                    )
-            );
-
-            g2.fillRoundRect(
-                    1, 1,
-                    w - 3,
-                    h - 4,
-                    28, 28
-            );
-
-            // GLASS EDGE
-
-            g2.setStroke(
-                    new BasicStroke(1.3f)
-            );
-
-            g2.setColor(
-                    new Color(255, 255, 255, 225)
-            );
-
-            g2.drawRoundRect(
-                    1, 1,
-                    w - 3,
-                    h - 4,
-                    28, 28
-            );
-
-            // SUBTLE PURPLE EDGE
-
-            g2.setColor(
-                    new Color(142, 138, 217, 45)
-            );
-
-            g2.drawRoundRect(
-                    4, 4,
-                    w - 9,
-                    h - 10,
-                    25, 25
-            );
-
-            // TOP REFLECTION
-
-            g2.setColor(
+            g2.setPaint(new GradientPaint(
+                    0, 0,
+                    new Color(255, 255, 255, 205),
+                    w, h,
                     new Color(255, 255, 255, 105)
-            );
+            ));
 
-            g2.fillRoundRect(
-                    14, 6,
-                    Math.max(0, w - 28),
-                    3,
-                    10, 10
-            );
+            g2.fillRoundRect(1, 1, w - 3, h - 4, 28, 28);
+
+            g2.setStroke(new BasicStroke(1.3f));
+            g2.setColor(new Color(255, 255, 255, 225));
+            g2.drawRoundRect(1, 1, w - 3, h - 4, 28, 28);
+
+            g2.setColor(new Color(142, 138, 217, 45));
+            g2.drawRoundRect(4, 4, w - 9, h - 10, 25, 25);
+
+            g2.setColor(new Color(255, 255, 255, 105));
+            g2.fillRoundRect(14, 6, Math.max(0, w - 28), 3, 10, 10);
 
             g2.dispose();
         }
     }
 
+    // =========================================
     // BACKGROUND
+    // =========================================
 
     @Override
     protected void paintComponent(Graphics g) {
@@ -1027,7 +892,6 @@ public class MoodInsightsPanel extends JPanel {
         super.paintComponent(g);
 
         Graphics2D g2 = (Graphics2D) g.create();
-
         g2.setRenderingHint(
                 RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON
@@ -1044,38 +908,14 @@ public class MoodInsightsPanel extends JPanel {
         g2.setPaint(gradient);
         g2.fillRect(0, 0, w, h);
 
-        // TOP RIGHT LIGHT
+        g2.setColor(new Color(192, 180, 239, 65));
+        g2.fillOval(w - 300, -100, 350, 350);
 
-        g2.setColor(
-                new Color(192, 180, 239, 65)
-        );
+        g2.setColor(new Color(252, 211, 191, 85));
+        g2.fillOval(-130, h - 250, 350, 350);
 
-        g2.fillOval(
-                w - 300, -100,
-                350, 350
-        );
-
-        // BOTTOM LEFT LIGHT
-
-        g2.setColor(
-                new Color(252, 211, 191, 85)
-        );
-
-        g2.fillOval(
-                -130, h - 250,
-                350, 350
-        );
-
-        // SOFT WHITE BLOOM
-
-        g2.setColor(
-                new Color(255, 255, 255, 45)
-        );
-
-        g2.fillOval(
-                w / 2, h / 2,
-                250, 250
-        );
+        g2.setColor(new Color(255, 255, 255, 45));
+        g2.fillOval(w / 2, h / 2, 250, 250);
 
         g2.dispose();
     }
