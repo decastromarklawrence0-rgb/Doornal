@@ -1,4 +1,3 @@
-
 package com.mycompany.doornal;
 
 import javax.swing.*;
@@ -22,57 +21,44 @@ public class LoginFrame extends JFrame {
         showSplashScreen();
     }
 
-    // =========================================
-    // LOGO LOADER
-    // =========================================
-
     private Image loadLogo() {
 
         String[] paths = {
-            "/images/img/logoo.png",
             "/images/img/logo.png",
-            "/images/logoo.png",
-            "/images/logo.png",
-            "/image/logoo.png",
-            "/image/logo.png",
-            "/com/mycompany/doornal/image/logoo.png",
-            "/com/mycompany/doornal/images/img/logo.png",
-            "/com/mycompany/doornal/logoo.png"
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png",
+            "/images/img/logo.png"
         };
 
         for (String path : paths) {
             URL url = getClass().getResource(path);
 
             if (url != null) {
-                System.out.println("DOORNAL LOGO FOUND: " + path);
                 return new ImageIcon(url).getImage();
             }
         }
 
         String[] filePaths = {
-            "src/main/resources/images/img/logoo.png",
             "src/main/resources/images/img/logo.png",
-            "src/main/resources/images/logoo.png",
-            "src/main/resources/logo.png"
+            "src/main/resources/images/img/logo.png",
+            "src/main/resources/images/img/logo.png",
+            "src/main/resources/images/img/logo.png"
         };
 
         for (String path : filePaths) {
             File file = new File(path);
 
             if (file.exists()) {
-                System.out.println("DOORNAL LOGO FOUND: " +
-                    file.getAbsolutePath());
                 return new ImageIcon(file.getAbsolutePath()).getImage();
             }
         }
-
-        System.out.println("DOORNAL LOGO NOT FOUND. CHECK RESOURCE PATH.");
         return null;
     }
-
-    // =========================================
-    // EMOTION IMAGE LOADER
-    // =========================================
 
     private Image loadEmotionImage(String fileName) {
 
@@ -80,7 +66,6 @@ public class LoginFrame extends JFrame {
         URL url = getClass().getResource(resourcePath);
 
         if (url != null) {
-            System.out.println("EMOTION IMAGE FOUND: " + resourcePath);
             return new ImageIcon(url).getImage();
         }
 
@@ -89,18 +74,10 @@ public class LoginFrame extends JFrame {
         );
 
         if (file.exists()) {
-            System.out.println("EMOTION IMAGE FOUND: " +
-                file.getAbsolutePath());
             return new ImageIcon(file.getAbsolutePath()).getImage();
         }
-
-        System.out.println("EMOTION IMAGE NOT FOUND: " + fileName);
         return null;
     }
-
-    // =========================================
-    // SPLASH SCREEN
-    // =========================================
 
     private void showSplashScreen() {
 
@@ -148,16 +125,99 @@ public class LoginFrame extends JFrame {
         timer.start();
     }
 
-    // =========================================
-    // LOGIN SCREEN
-    // =========================================
-
     private void showLoginScreen() {
 
         AccountPanel accountPanel = new AccountPanel(this);
 
-        setContentPane(accountPanel);
+        JLayeredPane layeredPane = new JLayeredPane();
+        layeredPane.setLayout(null);
 
+        layeredPane.add(accountPanel, JLayeredPane.DEFAULT_LAYER);
+
+        JButton exitButton = new JButton() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g2 = (Graphics2D) graphics.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+                        RenderingHints.VALUE_STROKE_PURE);
+
+                int w = getWidth();
+                int h = getHeight();
+                boolean hovering = getModel().isRollover();
+                boolean pressed = getModel().isPressed();
+
+                // Soft shadow to match Doornal's glass-style interface.
+                g2.setColor(new Color(75, 55, 105, hovering ? 34 : 20));
+                g2.fill(new RoundRectangle2D.Float(3, 4, w - 6, h - 6, 18, 18));
+
+                GradientPaint glass = hovering
+                        ? new GradientPaint(0, 0,
+                                new Color(252, 211, 191, 245),
+                                w, h, new Color(252, 225, 221, 245))
+                        : new GradientPaint(0, 0,
+                                new Color(255, 252, 252, 238),
+                                w, h, new Color(210, 197, 240, 225));
+
+                g2.setPaint(glass);
+                g2.fill(new RoundRectangle2D.Float(
+                        2, 2, w - 5, h - 6, 17, 17));
+
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.setColor(hovering
+                        ? new Color(193, 137, 175, 210)
+                        : new Color(142, 138, 217, 145));
+                g2.draw(new RoundRectangle2D.Float(
+                        2.5f, 2.5f, w - 6, h - 7, 16, 16));
+
+                // Small plum X instead of a plain text character.
+                float centerX = w / 2f;
+                float centerY = h / 2f - (pressed ? 0f : 0.5f);
+                g2.setColor(hovering ? new Color(75, 49, 83) : PLUM);
+                g2.setStroke(new BasicStroke(2.2f,
+                        BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.draw(new Line2D.Float(
+                        centerX - 5.2f, centerY - 5.2f,
+                        centerX + 5.2f, centerY + 5.2f));
+                g2.draw(new Line2D.Float(
+                        centerX + 5.2f, centerY - 5.2f,
+                        centerX - 5.2f, centerY + 5.2f));
+
+                g2.dispose();
+            }
+        };
+
+        exitButton.setPreferredSize(new Dimension(44, 44));
+        exitButton.setContentAreaFilled(false);
+        exitButton.setBorderPainted(false);
+        exitButton.setFocusPainted(false);
+        exitButton.setOpaque(false);
+        exitButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        exitButton.setToolTipText("Exit Doornal");
+        exitButton.getAccessibleContext().setAccessibleName("Exit Doornal");
+        exitButton.addActionListener(e -> System.exit(0));
+
+        layeredPane.add(exitButton, JLayeredPane.PALETTE_LAYER);
+
+        Runnable updateBounds = () -> {
+            int width = layeredPane.getWidth();
+            int height = layeredPane.getHeight();
+
+            accountPanel.setBounds(0, 0, width, height);
+            exitButton.setBounds(width - 68, 18, 46, 46);
+        };
+
+        layeredPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                updateBounds.run();
+            }
+        });
+
+        setContentPane(layeredPane);
+
+        setUndecorated(true);
         setMinimumSize(new Dimension(1000, 700));
         setResizable(true);
 
@@ -165,13 +225,10 @@ public class LoginFrame extends JFrame {
         setLocationRelativeTo(null);
         setVisible(true);
 
+        updateBounds.run();
         revalidate();
         repaint();
     }
-
-    // =========================================
-    // SPLASH PANEL
-    // =========================================
 
     private class SplashPanel extends JPanel {
 
@@ -189,30 +246,23 @@ public class LoginFrame extends JFrame {
         private final float[] speed = new float[PARTICLES];
         private final float[] phase = new float[PARTICLES];
 
-        // =====================================
-        // FLOATING EMOTION IMAGES
-        // =====================================
-
         private final String[] emotionNames = {
-            "happy.jpg",
-            "sad.jpg",
-            "tired.jpg",
-            "envy.jpg",
-            "fear.jpg",
-            "angry.jpg"
+            "happy.png",
+            "sad.png",
+            "tired.png",
+            "envy.png",
+            "fear.png",
+            "angry.png"
         };
 
         private final Image[] emotionImages = new Image[6];
 
-        // Fixed destination positions
         private final float[] targetX = new float[6];
         private final float[] targetY = new float[6];
 
-        // Small randomized offsets
         private final float[] offsetX = new float[6];
         private final float[] offsetY = new float[6];
 
-        // Animation properties
         private final float[] emotionRotation = new float[6];
         private final float[] emotionRotationSpeed = new float[6];
         private final float[] emotionSizes = new float[6];
@@ -236,16 +286,12 @@ public class LoginFrame extends JFrame {
                 phase[i] = (float) (Math.random() * Math.PI * 2);
             }
 
-            // Load emotion images
+
             for (int i = 0; i < emotionImages.length; i++) {
 
                 emotionImages[i] =
                     loadEmotionImage(emotionNames[i]);
             }
-
-            // =================================
-            // FIXED OUTER SCREEN POSITIONS
-            // =================================
 
             float[] positionsX = {
                 0.10f,
@@ -270,22 +316,21 @@ public class LoginFrame extends JFrame {
                 targetX[i] = positionsX[i];
                 targetY[i] = positionsY[i];
 
-                // Slight random variation
+
                 offsetX[i] =
                     (float) (Math.random() * 0.025f - 0.0125f);
 
                 offsetY[i] =
                     (float) (Math.random() * 0.025f - 0.0125f);
 
-                // Different image sizes
                 emotionSizes[i] =
                     65f + (float) Math.random() * 45f;
 
                 emotionPhases[i] =
                     (float) (Math.random() * Math.PI * 2);
 
-                // Staggered entrance
-                emotionDelays[i] = i * 0.035f;
+
+                emotionDelays[i] = i * 0.10f;
 
                 emotionRotation[i] =
                     (float) (Math.random() * 0.20f - 0.10f);
@@ -307,10 +352,6 @@ public class LoginFrame extends JFrame {
 
             repaint();
         }
-
-        // =====================================
-        // ANIMATION HELPERS
-        // =====================================
 
         private float clamp(float v) {
             return Math.max(0f, Math.min(v, 1f));
@@ -347,10 +388,6 @@ public class LoginFrame extends JFrame {
                 Math.sin((v * 10 - 0.75) * (2 * Math.PI / 3)) + 1
             );
         }
-
-        // =====================================
-        // BACKGROUND
-        // =====================================
 
         private void drawBackground(Graphics2D g2) {
 
@@ -407,10 +444,6 @@ public class LoginFrame extends JFrame {
             g2.drawRoundRect(20, 20, w - 40, h - 40, 27, 27);
         }
 
-        // =====================================
-        // GLOW
-        // =====================================
-
         private void drawGlow(
             Graphics2D g2,
             int x,
@@ -440,10 +473,6 @@ public class LoginFrame extends JFrame {
                 );
             }
         }
-
-        // =====================================
-        // GLASS PLATFORM
-        // =====================================
 
         private void drawGlassPlatform(
             Graphics2D g2,
@@ -496,10 +525,6 @@ public class LoginFrame extends JFrame {
 
             glass.dispose();
         }
-
-        // =====================================
-        // PARTICLES
-        // =====================================
 
         private void drawParticles(Graphics2D g2) {
 
@@ -554,30 +579,25 @@ public class LoginFrame extends JFrame {
                 }
             }
         }
-
-        // =====================================
-        // EMOTIONS EMERGING FROM THE DOOR
-        // =====================================
-
-        private void drawFloatingEmotions(Graphics2D g2) {
+                private void drawFloatingEmotions(Graphics2D g2) {
 
             int w = getWidth();
             int h = getHeight();
 
             float fadeOut = 1f - smooth(
-                (progress - 0.84f) / 0.14f
+                (progress - 0.60f) / 0.75f
             );
 
             if (fadeOut <= 0.01f) {
                 return;
             }
 
-            // Door opening animation
+
             float doorOpening = easeInOut(
-                (progress - 0.18f) / 0.30f
+                (progress - 0.275f) / 0.31f
             );
 
-            int centerX = w / 2;
+            float centerX = w / 1.90f;
             int centerY = (int) (h * 0.43f);
 
             for (int i = 0; i < emotionImages.length; i++) {
@@ -588,36 +608,31 @@ public class LoginFrame extends JFrame {
                     continue;
                 }
 
-                // Each emotion appears at a slightly different time
-                float individualProgress = clamp(
-                    (doorOpening - emotionDelays[i]) / 0.82f
-                );
 
+                float individualProgress = clamp((doorOpening - emotionDelays[i]) / 1.5f);
                 float movement = easeOut(individualProgress);
 
                 float imageAlpha = smooth(
-                    (doorOpening - emotionDelays[i]) / 0.20f
+                    (doorOpening - emotionDelays[i]) / 0.30f
                 ) * fadeOut;
 
                 if (imageAlpha <= 0.01f) {
                     continue;
                 }
 
-                // Destination outside the center
                 float destinationX =
                     (targetX[i] + offsetX[i]) * w;
 
                 float destinationY =
                     (targetY[i] + offsetY[i]) * h;
 
-                // Start from the door center
                 float x = centerX +
                     (destinationX - centerX) * movement;
 
                 float y = centerY +
                     (destinationY - centerY) * movement;
 
-                // Gentle floating after reaching destination
+
                 float floatAmount = movement;
 
                 x += (float) Math.sin(
@@ -628,10 +643,10 @@ public class LoginFrame extends JFrame {
                     animationTime * 0.85f + emotionPhases[i]
                 ) * 12f * floatAmount;
 
-                // Different sizes with a smooth growing entrance
-                float pulse = 1f + 0.035f *
+
+                float pulse = 1f + 0.009f *
                     (float) Math.sin(
-                        animationTime * 1.8f + emotionPhases[i]
+                        animationTime * 1f + emotionPhases[i]
                     );
 
                 float sizeScale = 0.35f + 0.65f * movement;
@@ -642,7 +657,7 @@ public class LoginFrame extends JFrame {
 
                 int bubbleSize = imageSize + 20;
 
-                // Rotation settles after emerging
+
                 float rotation =
                     emotionRotation[i] +
                     emotionRotationSpeed[i] *
@@ -660,7 +675,7 @@ public class LoginFrame extends JFrame {
                 eg.translate(x, y);
                 eg.rotate(rotation);
 
-                // Soft glow
+
                 drawGlow(
                     eg,
                     0,
@@ -670,7 +685,7 @@ public class LoginFrame extends JFrame {
                     65
                 );
 
-                // Shadow
+
                 eg.setColor(new Color(82, 59, 115, 40));
 
                 eg.fill(
@@ -682,7 +697,6 @@ public class LoginFrame extends JFrame {
                     )
                 );
 
-                // Glass background
                 GradientPaint bubbleGradient = new GradientPaint(
                     -bubbleSize / 2f,
                     -bubbleSize / 2f,
@@ -703,7 +717,6 @@ public class LoginFrame extends JFrame {
                     )
                 );
 
-                // Circular image clipping
                 int imageX = -imageSize / 2;
                 int imageY = -imageSize / 2;
 
@@ -729,7 +742,6 @@ public class LoginFrame extends JFrame {
 
                 eg.setClip(oldClip);
 
-                // White border
                 eg.setColor(new Color(255, 255, 255, 235));
                 eg.setStroke(new BasicStroke(2.5f));
 
@@ -742,7 +754,6 @@ public class LoginFrame extends JFrame {
                     )
                 );
 
-                // Glass highlight
                 eg.setColor(new Color(255, 255, 255, 190));
 
                 eg.fillOval(
@@ -755,10 +766,6 @@ public class LoginFrame extends JFrame {
                 eg.dispose();
             }
         }
-
-        // =====================================
-        // SPARKLE
-        // =====================================
 
         private void drawSparkle(
             Graphics2D g2,
@@ -773,9 +780,9 @@ public class LoginFrame extends JFrame {
             sg.setColor(new Color(255, 255, 255, alpha));
 
             sg.setStroke(new BasicStroke(
-                1.2f,
-                BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND
+                    1.2f,
+                    BasicStroke.CAP_ROUND,
+                    BasicStroke.JOIN_ROUND
             ));
 
             sg.drawLine(x - radius, y, x + radius, y);
@@ -784,10 +791,6 @@ public class LoginFrame extends JFrame {
 
             sg.dispose();
         }
-
-        // =====================================
-        // ORBIT
-        // =====================================
 
         private void drawOrbit(
             Graphics2D g2,
@@ -858,10 +861,6 @@ public class LoginFrame extends JFrame {
             orbit.dispose();
         }
 
-        // =====================================
-        // DOOR EMOTION
-        // =====================================
-
         private void drawDoorEmotion(
             Graphics2D g2,
             int width,
@@ -872,8 +871,13 @@ public class LoginFrame extends JFrame {
             int eyeY = height / 2 - 20;
             int eyeOffset = 17;
 
-            float blink =
-                Math.abs((float) Math.sin(animationTime * 1.7f));
+            float doorOpening = easeInOut(
+                    (progress - 0.10f) / 0.20f
+            );
+
+            float blink = doorOpening >= 1f
+                    ? 0f
+                    : Math.abs((float) Math.sin(animationTime * 1.8f));
 
             g2.setColor(PLUM);
 
@@ -912,13 +916,13 @@ public class LoginFrame extends JFrame {
                 );
             }
 
-            // Blush
+
             g2.setColor(new Color(245, 177, 211, 150));
 
             g2.fillOval(centerX - 37, eyeY + 17, 17, 9);
             g2.fillOval(centerX + 20, eyeY + 17, 17, 9);
 
-            // Smile
+
             g2.setColor(PLUM);
 
             g2.setStroke(new BasicStroke(
@@ -937,9 +941,6 @@ public class LoginFrame extends JFrame {
             );
         }
 
-        // =====================================
-        // ANIMATED DOOR WITH SMOOTH FADE
-        // =====================================
 
         private void drawDoor(
             Graphics2D g2,
@@ -948,11 +949,11 @@ public class LoginFrame extends JFrame {
         ) {
 
             float fadeIn = smooth(
-                (progress - 0.02f) / 0.16f
+                (progress - 0.001f) / 0.15f
             );
 
             float fadeOut = 1f - smooth(
-                (progress - 0.66f) / 0.16f
+                (progress - 0.5487f) / 0.1487f
             );
 
             float doorAlpha = fadeIn * fadeOut;
@@ -966,7 +967,7 @@ public class LoginFrame extends JFrame {
             );
 
             float opening = easeInOut(
-                (progress - 0.18f) / 0.30f
+                (progress - 0.10f) / 0.228f
             );
 
             float doorWidth = 112f;
@@ -994,7 +995,6 @@ public class LoginFrame extends JFrame {
             scene.scale(scale, scale);
             scene.translate(-cx, -cy);
 
-            // Door shadow
             scene.setColor(new Color(70, 48, 100, 40));
 
             scene.fill(
@@ -1006,7 +1006,6 @@ public class LoginFrame extends JFrame {
                 )
             );
 
-            // Door frame
             GradientPaint frameGradient = new GradientPaint(
                 left - 12,
                 top,
@@ -1039,7 +1038,6 @@ public class LoginFrame extends JFrame {
                 23
             );
 
-            // Warm light behind the door
             if (opening > 0f) {
 
                 Graphics2D light = (Graphics2D) scene.create();
@@ -1083,7 +1081,6 @@ public class LoginFrame extends JFrame {
                 light.dispose();
             }
 
-            // Door panel perspective
             Graphics2D door = (Graphics2D) scene.create();
 
             door.translate(left, top + bounce);
@@ -1127,7 +1124,6 @@ public class LoginFrame extends JFrame {
                 12
             );
 
-            // Inner panel
             door.setColor(new Color(255, 255, 255, 65));
 
             door.fillRoundRect(
@@ -1139,14 +1135,12 @@ public class LoginFrame extends JFrame {
                 9
             );
 
-            // Door face
             drawDoorEmotion(
                 door,
                 (int) doorWidth,
                 (int) doorHeight
             );
 
-            // Door knob
             door.setColor(PEACH);
 
             door.fillOval(
@@ -1167,13 +1161,12 @@ public class LoginFrame extends JFrame {
 
             door.dispose();
 
-            // Opening sparkles
-            if (opening > 0.35f) {
+            if (opening > 0.45f) {
 
                 Graphics2D sparkles = (Graphics2D) scene.create();
 
                 float sparkleAlpha = smooth(
-                    (opening - 0.35f) / 0.65f
+                    (opening - 0.40f) / 0.65f
                 );
 
                 sparkles.setComposite(
@@ -1193,10 +1186,6 @@ public class LoginFrame extends JFrame {
             scene.dispose();
         }
 
-        // =====================================
-        // ORIGINAL LOGO
-        // =====================================
-
         private void drawLogo(
             Graphics2D g2,
             int cx,
@@ -1207,24 +1196,22 @@ public class LoginFrame extends JFrame {
             if (logo == null) {
                 return;
             }
-
-            float entrance = elastic(progress / 0.32f);
+                        float logoDelay = 0.21f;
+            float entrance = elastic(progress - logoDelay / 0.30f);
 
             float breathing =
-                (float) Math.sin(animationTime * 1.8f);
+                (float) Math.sin(animationTime * 0.00001f);
 
             float scale =
                 0.18f + entrance * 0.82f
-                + breathing * 0.012f;
+                + breathing * 0.002f;
 
             float floating =
-                (float) Math.sin(animationTime * 1.3f) * 5f;
+                (float) Math.sin(animationTime * 0.5f) * 4f;
 
-            float rotation =
-                (1f - entrance) * -0.18f
-                + (float) Math.sin(animationTime * 0.7f) * 0.008f;
+            float rotation = 0f;
 
-            int logoSize = 205;
+            int logoSize = 190;
 
             Graphics2D lg = (Graphics2D) g2.create();
 
