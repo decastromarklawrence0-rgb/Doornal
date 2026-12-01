@@ -1,4 +1,3 @@
-
 package com.mycompany.doornal;
 
 import java.awt.*;
@@ -9,17 +8,24 @@ import java.util.ArrayList;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.text.JTextComponent;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Date;
+import java.util.Calendar;
 
 public class LettersPanel extends JPanel {
 
     private JPanel lettersContainer;
     private JButton addButton;
+    private Timer notificationTimer;
 
     private ArrayList<Letter> letters = new ArrayList<>();
 
-    private final String SAVE_FILE = "letters.dat";
-
-    // DOORNAL COLOR PALETTE
+    private final String SAVE_FILE = "users.dat";
     private final Color BLUSH = new Color(252, 225, 221);
     private final Color PEACH = new Color(252, 211, 191);
     private final Color LAVENDER = new Color(210, 197, 240);
@@ -38,17 +44,28 @@ public class LettersPanel extends JPanel {
     private final Font SMALL_FONT =
             new Font("Segoe UI", Font.PLAIN, 12);
 
-    // LETTER DATA
     private static class Letter implements Serializable {
 
         private static final long serialVersionUID = 1L;
 
         String title;
         String message;
+        String recipient;
+        String deliveryDate;
+        boolean opened;
+        boolean notified;
 
         Letter(String title, String message) {
+            this(title, message, "", LocalDate.now().toString());
+        }
+
+        Letter(String title, String message, String recipient, String deliveryDate) {
             this.title = title;
             this.message = message;
+            this.recipient = recipient;
+            this.deliveryDate = deliveryDate;
+            this.opened = false;
+            this.notified = false;
         }
     }
 
@@ -96,17 +113,15 @@ public class LettersPanel extends JPanel {
 
         background.setOpaque(false);
         background.setBorder(
-                new EmptyBorder(35, 45, 25, 45)
+                new EmptyBorder(35, 20, 25, 20)
         );
 
-        // MAIN CONTENT
         JPanel mainContent = new JPanel();
         mainContent.setOpaque(false);
         mainContent.setLayout(
                 new BoxLayout(mainContent, BoxLayout.Y_AXIS)
         );
 
-        // HEADER
         JLabel eyebrow = new JLabel("YOUR PERSONAL COLLECTION");
         eyebrow.setFont(
                 new Font("Segoe UI", Font.BOLD, 10)
@@ -133,14 +148,13 @@ public class LettersPanel extends JPanel {
         mainContent.add(subtitle);
         mainContent.add(Box.createVerticalStrut(22));
 
-        // INTRO GLASS CARD
         GlassCard introCard = new GlassCard(24);
         introCard.setLayout(new BorderLayout(15, 0));
         introCard.setBorder(
                 new EmptyBorder(19, 23, 19, 23)
         );
         introCard.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 105)
+                new Dimension(Integer.MAX_VALUE, 115)
         );
         introCard.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -180,7 +194,6 @@ public class LettersPanel extends JPanel {
         mainContent.add(introCard);
         mainContent.add(Box.createVerticalStrut(25));
 
-        // LETTERS SECTION HEADER
         JPanel sectionHeader = new JPanel(new BorderLayout());
         sectionHeader.setOpaque(false);
         sectionHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -201,7 +214,6 @@ public class LettersPanel extends JPanel {
         mainContent.add(sectionHeader);
         mainContent.add(Box.createVerticalStrut(12));
 
-        // LETTERS CONTAINER
         lettersContainer = new JPanel();
         lettersContainer.setOpaque(false);
         lettersContainer.setLayout(
@@ -210,7 +222,6 @@ public class LettersPanel extends JPanel {
 
         mainContent.add(lettersContainer);
 
-        // SCROLL PANE
         JScrollPane scrollPane = new JScrollPane(mainContent);
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
@@ -222,9 +233,8 @@ public class LettersPanel extends JPanel {
 
         background.add(scrollPane, BorderLayout.CENTER);
 
-        // BOTTOM ADD BUTTON
         JPanel bottomPanel = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 0, 8)
+                new FlowLayout(FlowLayout.RIGHT, 0, 0)
         );
         bottomPanel.setOpaque(false);
         bottomPanel.setBorder(
@@ -232,7 +242,7 @@ public class LettersPanel extends JPanel {
         );
 
         addButton = new GradientButton(
-                "＋   Create New Letter",
+                "Create New Letter",
                 PURPLE,
                 MAUVE
         );
@@ -251,11 +261,8 @@ public class LettersPanel extends JPanel {
 
         loadLetters();
         refreshLetters();
+        startNotificationChecker();
     }
-
-    // =========================================
-    // BACKGROUND GLOW
-    // =========================================
 
     private void paintGlow(
             Graphics2D g2,
@@ -285,62 +292,130 @@ public class LettersPanel extends JPanel {
         }
     }
 
-    // =========================================
-    // SAVE LETTERS
-    // =========================================
+    private LocalDate getDeliveryDate(Letter letter) {
+        try {
+            if (letter.deliveryDate == null || letter.deliveryDate.trim().isEmpty()) {
+                return LocalDate.MIN;
+            }
+            return LocalDate.parse(letter.deliveryDate);
+        } catch (Exception ex) {
+            return LocalDate.MIN;
+        }
+    }
 
-    private void saveLetters() {
+    private boolean isLetterAvailable(Letter letter) {
+        return !LocalDate.now().isBefore(getDeliveryDate(letter));
+    }
 
-        try (ObjectOutputStream output =
-                     new ObjectOutputStream(
-                             new FileOutputStream(SAVE_FILE))) {
+    private String formatDeliveryDate(Letter letter) {
+        LocalDate date = getDeliveryDate(letter);
+        if (date.equals(LocalDate.MIN)) {
+            return "Available now";
+        }
+        return date.format(DateTimeFormatter.ofPattern("MMMM d, yyyy"));
+    }
 
-            output.writeObject(letters);
+    private void startNotificationChecker() {
+        checkDueLetters();
 
-        } catch (IOException e) {
+        notificationTimer = new Timer(60000, e -> checkDueLetters());
+        notificationTimer.setInitialDelay(60000);
+        notificationTimer.start();
+    }
+
+    private void checkDueLetters() {
+        ArrayList<Letter> dueLetters = new ArrayList<>();
+
+        for (Letter letter : letters) {
+            // Letters created before this update have no delivery date,
+            // so they remain available instead of becoming locked.
+            if (isLetterAvailable(letter) && !letter.notified
+                    && letter.deliveryDate != null
+                    && !letter.deliveryDate.trim().isEmpty()) {
+                dueLetters.add(letter);
+                letter.notified = true;
+            }
+        }
+
+        if (!dueLetters.isEmpty()) {
+            saveLetters();
+            refreshLetters();
+
+            StringBuilder message = new StringBuilder();
+            message.append("You have ")
+                    .append(dueLetters.size() == 1 ? "a letter" : dueLetters.size() + " letters")
+                    .append(" ready to open!\n\n");
+
+            for (Letter letter : dueLetters) {
+                message.append("• ").append(letter.title).append("\n");
+            }
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Could not save letters: " + e.getMessage(),
-                    "Save Error",
-                    JOptionPane.ERROR_MESSAGE
+                    message.toString(),
+                    "A Letter Has Arrived ✉",
+                    JOptionPane.INFORMATION_MESSAGE
             );
         }
     }
 
-    // =========================================
-    // LOAD LETTERS
-    // =========================================
+    private File getLettersFile() {
+        String username = CurrentUser.username;
 
-    @SuppressWarnings("unchecked")
+        Path path = Paths.get(
+                System.getProperty("user.home"),
+                "Doornal",
+                username,
+                "Letters",
+                "users.dat"
+        );
+
+        return path.toFile();
+    }
+
+    private void saveLetters() {
+        File file = getLettersFile();
+
+        try {
+            Files.createDirectories(file.getParentFile().toPath());
+
+            try (ObjectOutputStream output =
+                         new ObjectOutputStream(new FileOutputStream(file))) {
+                output.writeObject(letters);
+            }
+
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Could not save letters: " + e.getMessage(),
+                    "Save Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void loadLetters() {
-
-        File file = new File(SAVE_FILE);
+        File file = getLettersFile();
 
         if (!file.exists()) {
+            letters = new ArrayList<>();
             return;
         }
 
         try (ObjectInputStream input =
-                     new ObjectInputStream(
-                             new FileInputStream(file))) {
+                     new ObjectInputStream(new FileInputStream(file))) {
 
-            letters = (ArrayList<Letter>) input.readObject();
+            Object data = input.readObject();
+
+            if (data instanceof ArrayList<?>) {
+                letters = (ArrayList<Letter>) data;
+            }
 
         } catch (IOException | ClassNotFoundException e) {
-
-            JOptionPane.showMessageDialog(
-                    this,
+            JOptionPane.showMessageDialog(this,
                     "Could not load saved letters: " + e.getMessage(),
                     "Loading Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
         }
-    }
-
-    // =========================================
-    // REFRESH LETTERS
-    // =========================================
+     }
 
     private void refreshLetters() {
 
@@ -365,7 +440,7 @@ public class LettersPanel extends JPanel {
                     new Font("Segoe UI Symbol", Font.PLAIN, 30)
             );
             emptyIcon.setForeground(MAUVE);
-            emptyIcon.setAlignmentX(Component.CENTER_ALIGNMENT);
+            emptyIcon.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JLabel emptyTitle = new JLabel("No letters yet");
             emptyTitle.setFont(
@@ -403,10 +478,6 @@ public class LettersPanel extends JPanel {
         lettersContainer.repaint();
     }
 
-    // =========================================
-    // LETTER CARD
-    // =========================================
-
     private void addLetterNotification(Letter letter) {
 
         GlassCard card = new GlassCard(22);
@@ -416,7 +487,7 @@ public class LettersPanel extends JPanel {
         );
 
         card.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 105)
+                new Dimension(Integer.MAX_VALUE, 115)
         );
 
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -424,7 +495,6 @@ public class LettersPanel extends JPanel {
                 new Cursor(Cursor.HAND_CURSOR)
         );
 
-        // LETTER ICON
         JLabel icon = new JLabel("✉");
         icon.setFont(
                 new Font("Segoe UI Symbol", Font.PLAIN, 27)
@@ -432,7 +502,6 @@ public class LettersPanel extends JPanel {
         icon.setForeground(MAUVE);
         icon.setPreferredSize(new Dimension(38, 40));
 
-        // LETTER DETAILS
         JPanel details = new JPanel();
         details.setOpaque(false);
         details.setLayout(
@@ -446,8 +515,12 @@ public class LettersPanel extends JPanel {
         titleLabel.setForeground(PLUM);
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        String statusText = isLetterAvailable(letter)
+                ? "Ready to open • " + formatDeliveryDate(letter)
+                : "Sealed until " + formatDeliveryDate(letter);
+
         JLabel previewLabel = new JLabel(
-                truncateText(letter.message, 85)
+                truncateText(letter.message, 65) + "   |   " + statusText
         );
         previewLabel.setFont(SMALL_FONT);
         previewLabel.setForeground(
@@ -489,10 +562,6 @@ public class LettersPanel extends JPanel {
         lettersContainer.add(card);
     }
 
-    // =========================================
-    // TRUNCATE PREVIEW
-    // =========================================
-
     private String truncateText(String text, int maxLength) {
 
         if (text == null) {
@@ -508,11 +577,21 @@ public class LettersPanel extends JPanel {
         return text;
     }
 
-    // =========================================
-    // VIEW LETTER
-    // =========================================
-
     private void viewLetter(Letter letter) {
+
+        if (!isLetterAvailable(letter)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "This letter is still sealed. You can open it on "
+                            + formatDeliveryDate(letter) + ".",
+                    "Letter Still Sealed",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        letter.opened = true;
+        saveLetters();
 
         JDialog dialog = createDialog(
                 letter.title,
@@ -547,6 +626,15 @@ public class LettersPanel extends JPanel {
         header.add(eyebrow);
         header.add(Box.createVerticalStrut(6));
         header.add(titleLabel);
+
+        String recipientText = (letter.recipient == null || letter.recipient.trim().isEmpty())
+                ? "To: Future you"
+                : "To: " + letter.recipient;
+        JLabel infoLabel = new JLabel(recipientText + "   •   Delivered: " + formatDeliveryDate(letter));
+        infoLabel.setFont(SMALL_FONT);
+        infoLabel.setForeground(new Color(139, 125, 155));
+        header.add(Box.createVerticalStrut(7));
+        header.add(infoLabel);
 
         GlassCard paperCard = new GlassCard(20);
         paperCard.setLayout(new BorderLayout());
@@ -612,10 +700,6 @@ public class LettersPanel extends JPanel {
         dialog.setVisible(true);
     }
 
-    // =========================================
-    // CREATE / EDIT LETTER
-    // =========================================
-
     private void openEditor(Letter existingLetter) {
 
         boolean editing = existingLetter != null;
@@ -623,7 +707,7 @@ public class LettersPanel extends JPanel {
         JDialog dialog = createDialog(
                 editing ? "Edit Letter" : "Create New Letter",
                 750,
-                610
+                690
         );
 
         JPanel content = new JPanel(new BorderLayout(15, 15));
@@ -632,7 +716,6 @@ public class LettersPanel extends JPanel {
                 new EmptyBorder(27, 30, 22, 30)
         );
 
-        // HEADER
         JLabel eyebrow = new JLabel(
                 editing ? "MAKE IT JUST RIGHT" : "PUT YOUR THOUGHTS INTO WORDS"
         );
@@ -650,7 +733,7 @@ public class LettersPanel extends JPanel {
         heading.setForeground(PLUM);
 
         JLabel subtitle = new JLabel(
-                "Take your time. Every word matters."
+                "Write now, choose a date, and let your words wait for the right moment."
         );
         subtitle.setFont(SMALL_FONT);
         subtitle.setForeground(
@@ -669,7 +752,6 @@ public class LettersPanel extends JPanel {
         header.add(Box.createVerticalStrut(4));
         header.add(subtitle);
 
-        // TITLE INPUT
         JLabel titleLabel = new JLabel("LETTER TITLE");
         titleLabel.setFont(
                 new Font("Segoe UI", Font.BOLD, 10)
@@ -684,7 +766,31 @@ public class LettersPanel extends JPanel {
                 new Dimension(500, 47)
         );
 
-        // MESSAGE INPUT
+        JLabel recipientLabel = new JLabel("RECIPIENT (OPTIONAL)");
+        recipientLabel.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        recipientLabel.setForeground(new Color(142, 124, 164));
+
+        JTextField recipientField = new JTextField();
+        styleTextField(recipientField);
+        recipientField.setPreferredSize(new Dimension(500, 43));
+
+        JLabel dateLabel = new JLabel("WHEN SHOULD THIS LETTER BE OPENED?");
+        dateLabel.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        dateLabel.setForeground(new Color(142, 124, 164));
+
+        Date tomorrow = Date.from(LocalDate.now().plusDays(1)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+        JSpinner deliveryDateSpinner = new JSpinner(
+                new SpinnerDateModel(tomorrow, null, null, Calendar.DAY_OF_MONTH)
+        );
+        deliveryDateSpinner.setEditor(new JSpinner.DateEditor(deliveryDateSpinner, "MMMM d, yyyy"));
+        deliveryDateSpinner.setFont(BODY_FONT);
+        deliveryDateSpinner.setPreferredSize(new Dimension(500, 43));
+        deliveryDateSpinner.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(214, 199, 230), 1),
+                new EmptyBorder(5, 10, 5, 10)
+        ));
+
         JLabel messageLabel = new JLabel("YOUR MESSAGE");
         messageLabel.setFont(
                 new Font("Segoe UI", Font.BOLD, 10)
@@ -720,10 +826,16 @@ public class LettersPanel extends JPanel {
         messageScroll.getViewport().setBackground(WHITE);
         messageScroll.getVerticalScrollBar().setUnitIncrement(15);
 
-        // LOAD EXISTING CONTENT
         if (editing) {
             titleField.setText(existingLetter.title);
             messageArea.setText(existingLetter.message);
+            recipientField.setText(existingLetter.recipient == null ? "" : existingLetter.recipient);
+
+            LocalDate existingDate = getDeliveryDate(existingLetter);
+            if (!existingDate.equals(LocalDate.MIN)) {
+                deliveryDateSpinner.setValue(Date.from(existingDate
+                        .atStartOfDay(ZoneId.systemDefault()).toInstant()));
+            }
         }
 
         JPanel titlePanel = new JPanel(new BorderLayout(0, 8));
@@ -731,17 +843,35 @@ public class LettersPanel extends JPanel {
         titlePanel.add(titleLabel, BorderLayout.NORTH);
         titlePanel.add(titleField, BorderLayout.CENTER);
 
+        JPanel recipientPanel = new JPanel(new BorderLayout(0, 8));
+        recipientPanel.setOpaque(false);
+        recipientPanel.add(recipientLabel, BorderLayout.NORTH);
+        recipientPanel.add(recipientField, BorderLayout.CENTER);
+
+        JPanel datePanel = new JPanel(new BorderLayout(0, 8));
+        datePanel.setOpaque(false);
+        datePanel.add(dateLabel, BorderLayout.NORTH);
+        datePanel.add(deliveryDateSpinner, BorderLayout.CENTER);
+
+        JPanel topFields = new JPanel();
+        topFields.setOpaque(false);
+        topFields.setLayout(new BoxLayout(topFields, BoxLayout.Y_AXIS));
+        topFields.add(titlePanel);
+        topFields.add(Box.createVerticalStrut(12));
+        topFields.add(recipientPanel);
+        topFields.add(Box.createVerticalStrut(12));
+        topFields.add(datePanel);
+
         JPanel messagePanel = new JPanel(new BorderLayout(0, 8));
         messagePanel.setOpaque(false);
         messagePanel.add(messageLabel, BorderLayout.NORTH);
         messagePanel.add(messageScroll, BorderLayout.CENTER);
 
-        JPanel fields = new JPanel(new BorderLayout(0, 17));
+        JPanel fields = new JPanel(new BorderLayout(0, 14));
         fields.setOpaque(false);
-        fields.add(titlePanel, BorderLayout.NORTH);
+        fields.add(topFields, BorderLayout.NORTH);
         fields.add(messagePanel, BorderLayout.CENTER);
 
-        // FOOTER BUTTONS
         JButton cancelButton = new SoftButton("Cancel");
         cancelButton.setPreferredSize(
                 new Dimension(110, 43)
@@ -761,6 +891,19 @@ public class LettersPanel extends JPanel {
 
             String newTitle = titleField.getText().trim();
             String newMessage = messageArea.getText().trim();
+            String newRecipient = recipientField.getText().trim();
+            LocalDate selectedDate = ((Date) deliveryDateSpinner.getValue())
+                    .toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+
+            if (selectedDate.isBefore(LocalDate.now())) {
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Please choose today or a future date.",
+                        "Invalid Delivery Date",
+                        JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }
 
             if (newTitle.isEmpty()) {
                 JOptionPane.showMessageDialog(
@@ -787,8 +930,17 @@ public class LettersPanel extends JPanel {
             if (editing) {
                 existingLetter.title = newTitle;
                 existingLetter.message = newMessage;
+                existingLetter.recipient = newRecipient;
+                existingLetter.deliveryDate = selectedDate.toString();
+                existingLetter.notified = false;
+                existingLetter.opened = false;
             } else {
-                letters.add(new Letter(newTitle, newMessage));
+                letters.add(new Letter(
+                        newTitle,
+                        newMessage,
+                        newRecipient,
+                        selectedDate.toString()
+                ));
             }
 
             saveLetters();
@@ -812,10 +964,6 @@ public class LettersPanel extends JPanel {
         dialog.setVisible(true);
     }
 
-    // =========================================
-    // DIALOG DESIGN
-    // =========================================
-
     private JDialog createDialog(
             String title,
             int width,
@@ -829,6 +977,11 @@ public class LettersPanel extends JPanel {
                 Dialog.ModalityType.APPLICATION_MODAL
         );
 
+        dialog.setUndecorated(true);
+        dialog.setBackground(new Color(0, 0, 0, 0));
+        dialog.setShape(new RoundRectangle2D.Double(
+                0, 0, width, height, 28, 28
+        ));
         dialog.setSize(width, height);
         dialog.setMinimumSize(new Dimension(600, 480));
         dialog.setLocationRelativeTo(this);
@@ -838,8 +991,6 @@ public class LettersPanel extends JPanel {
 
             @Override
             protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-
                 Graphics2D g2 = (Graphics2D) g.create();
 
                 g2.setRenderingHint(
@@ -854,11 +1005,19 @@ public class LettersPanel extends JPanel {
                         new Color(237, 231, 250)
                 ));
 
-                g2.fillRect(0, 0, getWidth(), getHeight());
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 28, 28);
 
                 paintGlow(
                         g2, getWidth() - 50, 100, 220,
                         new Color(193, 137, 175, 65)
+                );
+
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(
+                        1, 1,
+                        getWidth() - 3, getHeight() - 3,
+                        28, 28
                 );
 
                 g2.dispose();
@@ -870,10 +1029,6 @@ public class LettersPanel extends JPanel {
 
         return dialog;
     }
-
-    // =========================================
-    // TEXT FIELD DESIGN
-    // =========================================
 
     private void styleTextField(JTextField field) {
 
@@ -894,10 +1049,6 @@ public class LettersPanel extends JPanel {
                 )
         );
     }
-
-    // =========================================
-    // GLASS CARD
-    // =========================================
 
     private class GlassCard extends JPanel {
 
@@ -921,14 +1072,12 @@ public class LettersPanel extends JPanel {
             int w = getWidth();
             int h = getHeight();
 
-            // Soft shadow
             g2.setColor(new Color(91, 73, 125, 23));
             g2.fillRoundRect(
                     3, 6, w - 7, h - 8,
                     arc, arc
             );
 
-            // Glass body
             g2.setPaint(new GradientPaint(
                     0, 0,
                     new Color(255, 255, 255, 235),
@@ -941,7 +1090,6 @@ public class LettersPanel extends JPanel {
                     arc, arc
             );
 
-            // Glossy highlight
             g2.setPaint(new GradientPaint(
                     0, 0,
                     new Color(255, 255, 255, 135),
@@ -954,7 +1102,6 @@ public class LettersPanel extends JPanel {
                     arc - 2, arc - 2
             );
 
-            // Glass border
             g2.setColor(new Color(255, 255, 255, 240));
             g2.setStroke(new BasicStroke(1.3f));
             g2.drawRoundRect(
@@ -973,10 +1120,6 @@ public class LettersPanel extends JPanel {
             super.paintComponent(g);
         }
     }
-
-    // =========================================
-    // GRADIENT BUTTON
-    // =========================================
 
     private class GradientButton extends JButton {
 
@@ -1053,14 +1196,12 @@ public class LettersPanel extends JPanel {
 
             int offset = pressed ? 2 : 0;
 
-            // Shadow
             g2.setColor(new Color(76, 55, 111, 45));
             g2.fillRoundRect(
                     2, 5, w - 5, h - 7,
                     18, 18
             );
 
-            // Gradient
             Color c1 = hovered ? first.brighter() : first;
             Color c2 = hovered ? second.brighter() : second;
 
@@ -1074,7 +1215,6 @@ public class LettersPanel extends JPanel {
                     17, 17
             );
 
-            // Highlight
             g2.setPaint(new GradientPaint(
                     0, offset,
                     new Color(255, 255, 255, 105),
@@ -1087,7 +1227,6 @@ public class LettersPanel extends JPanel {
                     15, 15
             );
 
-            // Border
             g2.setColor(new Color(255, 255, 255, 110));
             g2.setStroke(new BasicStroke(1f));
             g2.drawRoundRect(
@@ -1100,10 +1239,6 @@ public class LettersPanel extends JPanel {
             super.paintComponent(g);
         }
     }
-
-    // =========================================
-    // SOFT SECONDARY BUTTON
-    // =========================================
 
     private class SoftButton extends JButton {
 
