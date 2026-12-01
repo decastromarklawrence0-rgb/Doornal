@@ -30,17 +30,12 @@ public class CalendarPanel extends JPanel {
     private JPanel recentEntriesPanel;
     private JLabel quoteLabel;
 
-    // NEW FEATURES
     private MoodDistributionPanel moodDistributionPanel;
     private JLabel previewDateLabel;
     private JLabel previewMoodLabel;
     private JLabel previewTextLabel;
 
-    private Map<LocalDate, String> moodEntries = new HashMap<>();
-
-    // =========================================
-    // DOORNAL GLASS COLOR PALETTE
-    // =========================================
+    private Map<LocalDate, List<String>> moodEntries = new HashMap<>();
 
     private final Color BLUSH = new Color(0xFC, 0xE1, 0xDD);
     private final Color PEACH = new Color(0xFC, 0xD3, 0xBF);
@@ -52,11 +47,6 @@ public class CalendarPanel extends JPanel {
     private final Color WHITE = new Color(255, 252, 252);
 
     private final Color CYAN = new Color(116, 235, 232);
-    private final Color LIGHT_CYAN = new Color(198, 255, 250);
-
-    // =========================================
-    // EMOTION COLORS
-    // =========================================
 
     private final Color HAPPY_COLOR = new Color(255, 224, 145);
     private final Color SAD_COLOR = new Color(166, 205, 244);
@@ -65,13 +55,10 @@ public class CalendarPanel extends JPanel {
     private final Color FEAR_COLOR = new Color(202, 184, 232);
     private final Color ANGRY_COLOR = new Color(244, 174, 177);
 
+    // Six main emotions plus one category for custom emotions.
     private final String[] emotions = {
-        "Happy", "Sad", "Tired", "Envy", "Fear", "Angry"
+        "Happy", "Sad", "Tired", "Envy", "Fear", "Angry", "Others"
     };
-
-    // =========================================
-    // CONSTRUCTOR
-    // =========================================
 
     public CalendarPanel() {
 
@@ -80,28 +67,18 @@ public class CalendarPanel extends JPanel {
 
         setLayout(new BorderLayout(14, 14));
         setOpaque(false);
-
-        setBorder(
-            BorderFactory.createEmptyBorder(15, 15, 15, 15)
-        );
+        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
         loadMoodEntries();
         createDashboard();
-
         updateCalendar();
         refreshDashboard();
     }
 
-    // =========================================
-    // MAIN DASHBOARD
-    // =========================================
-
-    private void createDashboard() {
+    private JPanel createDashboard() {
 
         JPanel leftPanel = new JPanel();
-        leftPanel.setLayout(
-            new BoxLayout(leftPanel, BoxLayout.Y_AXIS)
-        );
+        leftPanel.setLayout(new BoxLayout(leftPanel, BoxLayout.Y_AXIS));
         leftPanel.setOpaque(false);
         leftPanel.setPreferredSize(new Dimension(205, 0));
 
@@ -110,9 +87,7 @@ public class CalendarPanel extends JPanel {
         leftPanel.add(createEmotionLegend());
 
         JPanel rightPanel = new JPanel();
-        rightPanel.setLayout(
-            new BoxLayout(rightPanel, BoxLayout.Y_AXIS)
-        );
+        rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.Y_AXIS));
         rightPanel.setOpaque(false);
         rightPanel.setPreferredSize(new Dimension(215, 0));
 
@@ -127,28 +102,20 @@ public class CalendarPanel extends JPanel {
         add(centerPanel, BorderLayout.CENTER);
         add(rightPanel, BorderLayout.EAST);
         add(bottomPanel, BorderLayout.SOUTH);
-    }
 
-    // =========================================
-    // MONTHLY SUMMARY
-    // =========================================
+        return this;
+    }
 
     private JPanel createMonthlySummary() {
 
         GlassCard card = new GlassCard();
-
-        card.setLayout(
-            new BoxLayout(card, BoxLayout.Y_AXIS)
-        );
-
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setPreferredSize(new Dimension(205, 255));
         card.setMaximumSize(new Dimension(205, 255));
 
         totalEntriesLabel = createBigNumber("0");
         mostFrequentLabel = createInfoLabel("No entries yet");
         daysTrackedLabel = createInfoLabel("0 days");
-
-        // NEW: STREAK LABEL
         streakLabel = createInfoLabel("0 days");
 
         card.add(createTitle("Monthly Summary"));
@@ -156,42 +123,31 @@ public class CalendarPanel extends JPanel {
 
         card.add(createSmallLabel("TOTAL ENTRIES"));
         card.add(totalEntriesLabel);
-
         card.add(Box.createVerticalStrut(12));
 
         card.add(createSmallLabel("MOST FREQUENT MOOD"));
         card.add(mostFrequentLabel);
-
         card.add(Box.createVerticalStrut(12));
 
         card.add(createSmallLabel("DAYS TRACKED"));
         card.add(daysTrackedLabel);
-
-        // NEW: JOURNALING STREAK
         card.add(Box.createVerticalStrut(12));
+
         card.add(createSmallLabel("CURRENT STREAK"));
         card.add(streakLabel);
 
         return card;
     }
 
-    // =========================================
-    // EMOTION LEGEND + MOOD DISTRIBUTION
-    // =========================================
-
     private JPanel createEmotionLegend() {
 
         GlassCard card = new GlassCard();
-
-        card.setLayout(
-            new BoxLayout(card, BoxLayout.Y_AXIS)
-        );
-
-        card.setPreferredSize(new Dimension(205, 390));
-        card.setMaximumSize(new Dimension(205, 390));
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setPreferredSize(new Dimension(215, 450));
+        card.setMaximumSize(new Dimension(215, 450));
 
         card.add(createTitle("Emotion Legend"));
-        card.add(Box.createVerticalStrut(12));
+        card.add(Box.createVerticalStrut(15));
 
         addLegendItem(card, "Happy", HAPPY_COLOR);
         addLegendItem(card, "Sad", SAD_COLOR);
@@ -200,63 +156,38 @@ public class CalendarPanel extends JPanel {
         addLegendItem(card, "Fear", FEAR_COLOR);
         addLegendItem(card, "Angry", ANGRY_COLOR);
 
-        // NEW: DONUT CHART TITLE
         card.add(Box.createVerticalStrut(10));
         card.add(createTitle("Mood Distribution"));
         card.add(Box.createVerticalStrut(5));
 
-        // NEW: DONUT CHART
         moodDistributionPanel = new MoodDistributionPanel();
-
-        moodDistributionPanel.setPreferredSize(
-            new Dimension(170, 125)
-        );
-
-        moodDistributionPanel.setMaximumSize(
-            new Dimension(170, 125)
-        );
-
-        moodDistributionPanel.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
+        moodDistributionPanel.setPreferredSize(new Dimension(100, 80));
+        moodDistributionPanel.setMaximumSize(new Dimension(170, 100));
+        moodDistributionPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         card.add(moodDistributionPanel);
 
         return card;
     }
 
-    private void addLegendItem(
-        JPanel panel,
-        String name,
-        Color color
-    ) {
+    private void addLegendItem(JPanel panel, String name, Color color) {
 
-        JPanel item = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 9, 4)
-        );
-
+        JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, 9, 4));
         item.setOpaque(false);
         item.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel dot = new JPanel() {
-
             @Override
             protected void paintComponent(Graphics g) {
-
                 Graphics2D g2 = (Graphics2D) g.create();
-
                 g2.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON
+                        RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON
                 );
-
                 g2.setColor(color);
                 g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
-
                 g2.setColor(new Color(255, 255, 255, 220));
-                g2.setStroke(new BasicStroke(1.5f));
                 g2.drawOval(0, 0, getWidth() - 1, getHeight() - 1);
-
                 g2.dispose();
             }
         };
@@ -270,22 +201,13 @@ public class CalendarPanel extends JPanel {
 
         item.add(dot);
         item.add(label);
-
         panel.add(item);
     }
-
-    // =========================================
-    // WEEKLY OVERVIEW
-    // =========================================
 
     private JPanel createWeeklyOverview() {
 
         GlassCard card = new GlassCard();
-
-        card.setLayout(
-            new BoxLayout(card, BoxLayout.Y_AXIS)
-        );
-
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setPreferredSize(new Dimension(215, 285));
         card.setMaximumSize(new Dimension(215, 285));
 
@@ -295,11 +217,7 @@ public class CalendarPanel extends JPanel {
         card.add(Box.createVerticalStrut(15));
 
         weeklyChartPanel = new JPanel();
-
-        weeklyChartPanel.setLayout(
-            new BoxLayout(weeklyChartPanel, BoxLayout.Y_AXIS)
-        );
-
+        weeklyChartPanel.setLayout(new BoxLayout(weeklyChartPanel, BoxLayout.Y_AXIS));
         weeklyChartPanel.setOpaque(false);
 
         card.add(weeklyChartPanel);
@@ -307,18 +225,10 @@ public class CalendarPanel extends JPanel {
         return card;
     }
 
-    // =========================================
-    // RECENT ENTRIES
-    // =========================================
-
     private JPanel createRecentEntries() {
 
         GlassCard card = new GlassCard();
-
-        card.setLayout(
-            new BoxLayout(card, BoxLayout.Y_AXIS)
-        );
-
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setPreferredSize(new Dimension(215, 220));
         card.setMaximumSize(new Dimension(215, 220));
 
@@ -326,11 +236,7 @@ public class CalendarPanel extends JPanel {
         card.add(Box.createVerticalStrut(12));
 
         recentEntriesPanel = new JPanel();
-
-        recentEntriesPanel.setLayout(
-            new BoxLayout(recentEntriesPanel, BoxLayout.Y_AXIS)
-        );
-
+        recentEntriesPanel.setLayout(new BoxLayout(recentEntriesPanel, BoxLayout.Y_AXIS));
         recentEntriesPanel.setOpaque(false);
 
         card.add(recentEntriesPanel);
@@ -338,36 +244,19 @@ public class CalendarPanel extends JPanel {
         return card;
     }
 
-    // =========================================
-    // MAIN CALENDAR CARD
-    // =========================================
-
     private JPanel createCalendarCard() {
 
         GlassCard card = new GlassCard();
-
         card.setLayout(new BorderLayout(12, 12));
 
-        // HEADER
-
-        JPanel header = new JPanel(
-            new BorderLayout(12, 0)
-        );
-
+        JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
 
         JButton previousButton = new GlassArrowButton("‹");
         JButton nextButton = new GlassArrowButton("›");
 
-        monthLabel = new JLabel(
-            "",
-            SwingConstants.CENTER
-        );
-
-        monthLabel.setFont(
-            new Font("Arial", Font.BOLD, 30)
-        );
-
+        monthLabel = new JLabel("", SwingConstants.CENTER);
+        monthLabel.setFont(new Font("Arial", Font.BOLD, 30));
         monthLabel.setForeground(DEEP_PLUM);
 
         previousButton.addActionListener(e -> {
@@ -386,45 +275,24 @@ public class CalendarPanel extends JPanel {
         header.add(monthLabel, BorderLayout.CENTER);
         header.add(nextButton, BorderLayout.EAST);
 
-        // CALENDAR CONTENT
-
-        JPanel calendarContent = new JPanel(
-            new BorderLayout(0, 17)
-        );
-
+        JPanel calendarContent = new JPanel(new BorderLayout(0, 17));
         calendarContent.setOpaque(false);
 
-        JPanel weekdays = new JPanel(
-            new GridLayout(1, 7, 8, 8)
-        );
-
+        JPanel weekdays = new JPanel(new GridLayout(1, 7, 8, 8));
         weekdays.setOpaque(false);
 
         String[] weekdayNames = {
-            "SUN", "MON", "TUE", "WED",
-            "THU", "FRI", "SAT"
+            "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"
         };
 
         for (String day : weekdayNames) {
-
-            JLabel label = new JLabel(
-                day,
-                SwingConstants.CENTER
-            );
-
-            label.setFont(
-                new Font("Arial", Font.BOLD, 12)
-            );
-
+            JLabel label = new JLabel(day, SwingConstants.CENTER);
+            label.setFont(new Font("Arial", Font.BOLD, 12));
             label.setForeground(MAUVE);
-
             weekdays.add(label);
         }
 
-        datesPanel = new JPanel(
-            new GridLayout(6, 7, 9, 9)
-        );
-
+        datesPanel = new JPanel(new GridLayout(6, 7, 9, 9));
         datesPanel.setOpaque(false);
 
         calendarContent.add(weekdays, BorderLayout.NORTH);
@@ -432,74 +300,41 @@ public class CalendarPanel extends JPanel {
 
         card.add(header, BorderLayout.NORTH);
         card.add(calendarContent, BorderLayout.CENTER);
-
-        // NEW: SELECTED DATE PREVIEW
-        JPanel previewPanel = createSelectedDatePreview();
-
-        card.add(previewPanel, BorderLayout.SOUTH);
+        card.add(createSelectedDatePreview(), BorderLayout.SOUTH);
 
         return card;
     }
 
-    // =========================================
-    // NEW: SELECTED DATE PREVIEW
-    // =========================================
-
     private JPanel createSelectedDatePreview() {
 
-        JPanel preview = new JPanel(
-            new BorderLayout(10, 3)
-        );
-
+        JPanel preview = new JPanel(new BorderLayout(10, 3));
         preview.setOpaque(false);
 
         preview.setBorder(
-            BorderFactory.createCompoundBorder(
-                new MatteBorder(
-                    1, 0, 0, 0,
-                    new Color(255, 255, 255, 190)
-                ),
-                BorderFactory.createEmptyBorder(
-                    9, 5, 2, 5
+                BorderFactory.createCompoundBorder(
+                        new MatteBorder(1, 0, 0, 0,
+                                new Color(255, 255, 255, 190)),
+                        BorderFactory.createEmptyBorder(9, 5, 2, 5)
                 )
-            )
         );
 
         JPanel left = new JPanel();
-
         left.setOpaque(false);
-
-        left.setLayout(
-            new BoxLayout(left, BoxLayout.Y_AXIS)
-        );
+        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
 
         previewDateLabel = new JLabel("Selected Date");
-
-        previewDateLabel.setFont(
-            new Font("Arial", Font.BOLD, 13)
-        );
-
+        previewDateLabel.setFont(new Font("Arial", Font.BOLD, 13));
         previewDateLabel.setForeground(DEEP_PLUM);
 
         previewMoodLabel = new JLabel("No mood selected");
-
-        previewMoodLabel.setFont(
-            new Font("Arial", Font.BOLD, 11)
-        );
-
+        previewMoodLabel.setFont(new Font("Arial", Font.BOLD, 11));
         previewMoodLabel.setForeground(PURPLE);
 
         previewTextLabel = new JLabel(
-            "Select a date to preview your journal."
+                "Select a date to preview your journal."
         );
-
-        previewTextLabel.setFont(
-            new Font("Arial", Font.ITALIC, 11)
-        );
-
-        previewTextLabel.setForeground(
-            new Color(91, 76, 112)
-        );
+        previewTextLabel.setFont(new Font("Arial", Font.ITALIC, 11));
+        previewTextLabel.setForeground(new Color(91, 76, 112));
 
         left.add(previewDateLabel);
         left.add(Box.createVerticalStrut(3));
@@ -511,107 +346,70 @@ public class CalendarPanel extends JPanel {
         return preview;
     }
 
-    // =========================================
-    // UPDATE SELECTED DATE PREVIEW
-    // =========================================
-
     private void updateSelectedDatePreview() {
 
-        if (selectedDate == null ||
-            previewDateLabel == null ||
-            previewMoodLabel == null ||
-            previewTextLabel == null) {
-
+        if (selectedDate == null || previewDateLabel == null
+                || previewMoodLabel == null || previewTextLabel == null) {
             return;
         }
 
         previewDateLabel.setText(
-            selectedDate.format(
-                DateTimeFormatter.ofPattern("MMMM dd, yyyy")
-            )
+                selectedDate.format(
+                        DateTimeFormatter.ofPattern("MMMM dd, yyyy")
+                )
         );
 
-        String emotion = moodEntries.get(selectedDate);
+        List<String> selected = moodEntries.get(selectedDate);
 
-        if (emotion == null) {
-
+        if (selected == null || selected.isEmpty()) {
             previewMoodLabel.setText("No mood selected");
-
+            previewMoodLabel.setForeground(PURPLE);
         } else {
-
-            previewMoodLabel.setText("Mood: " + emotion);
+            previewMoodLabel.setText("Moods: " + String.join(", ", selected));
             previewMoodLabel.setForeground(
-                getEmotionColor(emotion).darker()
+                    blendEmotionColors(selected).darker()
             );
         }
 
         String username = CurrentUser.username;
 
         if (username == null || username.trim().isEmpty()) {
-
-            previewTextLabel.setText(
-                "No journal preview available."
-            );
-
+            previewTextLabel.setText("No journal preview available.");
             return;
         }
 
         Path journalFile = Path.of(
-            System.getProperty("user.home"),
-            "Doornal",
-            username,
-            "Journals",
-            selectedDate + ".txt"
+                System.getProperty("user.home"),
+                "Doornal",
+                username,
+                "Journals",
+                selectedDate + ".txt"
         );
 
         try {
-
             if (Files.exists(journalFile)) {
-
-                String content = Files.readString(
-                    journalFile
-                ).trim();
-
+                String content = Files.readString(journalFile).trim();
                 content = content.replaceAll("\\s+", " ");
 
                 if (content.isEmpty()) {
-
-                    previewTextLabel.setText(
-                        "Your journal is currently empty."
-                    );
-
+                    previewTextLabel.setText("Your journal is currently empty.");
                 } else {
-
                     if (content.length() > 100) {
                         content = content.substring(0, 97) + "...";
                     }
-
                     previewTextLabel.setText(content);
                 }
-
             } else {
-
-                previewTextLabel.setText(
-                    "No journal entry for this date yet."
-                );
+                previewTextLabel.setText("No journal entry for this date yet.");
             }
-
         } catch (IOException e) {
-
-            previewTextLabel.setText(
-                "Unable to load journal preview."
-            );
+            previewTextLabel.setText("Unable to load journal preview.");
         }
     }
-
-    // =========================================
-    // DAILY REFLECTION
-    // =========================================
 
     private JPanel createReflectionCard() {
 
         GlassCard card = new GlassCard();
-
         card.setLayout(new BorderLayout(12, 0));
         card.setPreferredSize(new Dimension(0, 75));
 
@@ -620,11 +418,7 @@ public class CalendarPanel extends JPanel {
         icon.setForeground(PURPLE);
 
         JPanel textPanel = new JPanel();
-
-        textPanel.setLayout(
-            new BoxLayout(textPanel, BoxLayout.Y_AXIS)
-        );
-
+        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
         textPanel.setOpaque(false);
 
         JLabel title = new JLabel("A LITTLE REMINDER");
@@ -632,9 +426,7 @@ public class CalendarPanel extends JPanel {
         title.setForeground(MAUVE);
 
         quoteLabel = new JLabel();
-        quoteLabel.setFont(
-            new Font("Arial", Font.ITALIC, 14)
-        );
+        quoteLabel.setFont(new Font("Arial", Font.ITALIC, 14));
         quoteLabel.setForeground(DEEP_PLUM);
 
         textPanel.add(title);
@@ -648,120 +440,38 @@ public class CalendarPanel extends JPanel {
     }
 
     // =========================================
-    // REFRESH DASHBOARD DATA
+    // MULTIPLE EMOTION DATA
     // =========================================
 
-    public void refreshDashboard() {
+    private List<String> parseEmotions(String saved) {
 
-        loadMoodEntries();
+        LinkedHashSet<String> result = new LinkedHashSet<>();
 
-        int total = 0;
-        int daysTracked = 0;
-
-        Map<String, Integer> counts = new HashMap<>();
-
-        for (String emotion : emotions) {
-            counts.put(emotion, 0);
+        if (saved == null || saved.trim().isEmpty()) {
+            return new ArrayList<>();
         }
 
-        for (Map.Entry<LocalDate, String> entry
-                : moodEntries.entrySet()) {
+        for (String value : saved.split("\\|")) {
+            String emotion = value.trim();
 
-            if (YearMonth.from(entry.getKey()).equals(currentMonth)) {
+            if (!emotion.isEmpty()) {
+                boolean duplicate = false;
 
-                String emotion = entry.getValue();
+                for (String existing : result) {
+                    if (existing.equalsIgnoreCase(emotion)) {
+                        duplicate = true;
+                        break;
+                    }
+                }
 
-                if (counts.containsKey(emotion)) {
-
-                    counts.put(
-                        emotion,
-                        counts.get(emotion) + 1
-                    );
-
-                    total++;
-                    daysTracked++;
+                if (!duplicate) {
+                    result.add(emotion);
                 }
             }
         }
 
-        String mostFrequent = "No entries yet";
-        int highest = 0;
-
-        for (String emotion : emotions) {
-
-            int count = counts.get(emotion);
-
-            if (count > highest) {
-                highest = count;
-                mostFrequent = emotion;
-            }
-        }
-
-        totalEntriesLabel.setText(String.valueOf(total));
-        mostFrequentLabel.setText(mostFrequent);
-        daysTrackedLabel.setText(daysTracked + " days");
-
-        // NEW: UPDATE STREAK
-        updateStreak();
-
-        // NEW: UPDATE DONUT CHART
-        if (moodDistributionPanel != null) {
-            moodDistributionPanel.setCounts(counts, total);
-        }
-
-        updateWeeklyChart();
-        updateRecentEntries();
-        updateReflection();
-
-        // NEW: UPDATE SELECTED DATE PREVIEW
-        updateSelectedDatePreview();
-
-        revalidate();
-        repaint();
+        return new ArrayList<>(result);
     }
-
-    // =========================================
-    // NEW: JOURNALING STREAK TRACKER
-    // =========================================
-
-    private void updateStreak() {
-
-        if (streakLabel == null) {
-            return;
-        }
-
-        int streak = calculateCurrentStreak();
-
-        streakLabel.setText(
-            streak + (streak == 1 ? " day" : " days")
-        );
-    }
-
-    private int calculateCurrentStreak() {
-
-        LocalDate date = LocalDate.now();
-
-        // If today has no mood entry, allow the streak
-        // to continue from yesterday.
-        if (!moodEntries.containsKey(date)) {
-            date = date.minusDays(1);
-        }
-
-        int streak = 0;
-
-        while (moodEntries.containsKey(date)) {
-
-            streak++;
-
-            date = date.minusDays(1);
-        }
-
-        return streak;
-    }
-
-    // =========================================
-    // LOAD SAVED EMOTIONS
-    // =========================================
 
     private void loadMoodEntries() {
 
@@ -774,10 +484,10 @@ public class CalendarPanel extends JPanel {
         }
 
         Path folder = Path.of(
-            System.getProperty("user.home"),
-            "Doornal",
-            username,
-            "Journals"
+                System.getProperty("user.home"),
+                "Doornal",
+                username,
+                "Journals"
         );
 
         if (!Files.exists(folder)) {
@@ -785,159 +495,246 @@ public class CalendarPanel extends JPanel {
         }
 
         try (DirectoryStream<Path> stream =
-                Files.newDirectoryStream(folder, "*.emotion")) {
+                     Files.newDirectoryStream(folder, "*.emotion")) {
 
             for (Path file : stream) {
-
-                String filename =
-                    file.getFileName().toString();
-
-                String dateText = filename.replace(
-                    ".emotion", ""
+                String filename = file.getFileName().toString();
+                String dateText = filename.substring(
+                        0, filename.length() - ".emotion".length()
                 );
 
                 try {
-
                     LocalDate date = LocalDate.parse(dateText);
+                    List<String> saved = parseEmotions(Files.readString(file));
 
-                    String emotion = Files.readString(file).trim();
-
-                    if (Arrays.asList(emotions).contains(emotion)) {
-                        moodEntries.put(date, emotion);
+                    if (!saved.isEmpty()) {
+                        moodEntries.put(date, saved);
                     }
-
                 } catch (Exception ignored) {
-                    // Skip invalid files.
+                    // Ignore invalid dates or unreadable emotion files.
                 }
             }
-
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
+    // Convert every non-main/custom emotion into the Others category.
+    private String getStatisticsCategory(String emotion) {
+
+        if (emotion == null || emotion.trim().isEmpty()) {
+            return "Others";
+        }
+
+        for (String mainEmotion : emotions) {
+            if (!mainEmotion.equals("Others")
+                    && mainEmotion.equalsIgnoreCase(emotion.trim())) {
+                return mainEmotion;
+            }
+        }
+
+        return "Others";
+    }
+
+    public void refreshDashboard() {
+
+        loadMoodEntries();
+
+        int totalEntries = 0;
+        int daysTracked = 0;
+
+        Map<String, Integer> counts = createEmptyCounts();
+
+        for (Map.Entry<LocalDate, List<String>> entry : moodEntries.entrySet()) {
+
+            if (YearMonth.from(entry.getKey()).equals(currentMonth)) {
+
+                List<String> selected = entry.getValue();
+
+                if (selected != null && !selected.isEmpty()) {
+                    totalEntries++;
+                    daysTracked++;
+
+                    for (String emotion : selected) {
+                        String category = getStatisticsCategory(emotion);
+                        counts.put(
+                                category,
+                                counts.getOrDefault(category, 0) + 1
+                        );
+                    }
+                }
+            }
+        }
+
+        String mostFrequent = "No entries yet";
+        int highest = 0;
+
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            if (entry.getValue() > highest) {
+                highest = entry.getValue();
+                mostFrequent = entry.getKey();
+            }
+        }
+
+        totalEntriesLabel.setText(String.valueOf(totalEntries));
+        mostFrequentLabel.setText(mostFrequent);
+        daysTrackedLabel.setText(daysTracked + " days");
+
+        updateStreak();
+
+        if (moodDistributionPanel != null) {
+            moodDistributionPanel.setCounts(counts, sumCounts(counts));
+        }
+
+        updateWeeklyChart();
+        updateRecentEntries();
+        updateReflection();
+        updateSelectedDatePreview();
+
+        revalidate();
+        repaint();
+    }
+
+    private Map<String, Integer> createEmptyCounts() {
+
+        Map<String, Integer> counts = new LinkedHashMap<>();
+
+        for (String emotion : emotions) {
+            counts.put(emotion, 0);
+        }
+
+        return counts;
+    }
+
+    private int sumCounts(Map<String, Integer> counts) {
+
+        int total = 0;
+
+        for (int value : counts.values()) {
+            total += value;
+        }
+
+        return total;
+    }
+
+    private void updateStreak() {
+
+        if (streakLabel == null) {
+            return;
+        }
+
+        int streak = calculateCurrentStreak();
+
+        streakLabel.setText(
+                streak + (streak == 1 ? " day" : " days")
+        );
+    }
+
+    private int calculateCurrentStreak() {
+
+        LocalDate date = LocalDate.now();
+
+        if (!moodEntries.containsKey(date)) {
+            date = date.minusDays(1);
+        }
+
+        int streak = 0;
+
+        while (moodEntries.containsKey(date)) {
+            streak++;
+            date = date.minusDays(1);
+        }
+
+        return streak;
+    }
+
     // =========================================
-    // WEEKLY CHART
+    // WEEKLY OVERVIEW
     // =========================================
 
     private void updateWeeklyChart() {
 
         weeklyChartPanel.removeAll();
 
-        LocalDate today = LocalDate.now();
+        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY);
 
-        LocalDate monday = today.with(
-            DayOfWeek.MONDAY
-        );
-
-        Map<String, Integer> counts = new HashMap<>();
-
-        for (String emotion : emotions) {
-            counts.put(emotion, 0);
-        }
+        Map<String, Integer> counts = createEmptyCounts();
 
         for (int i = 0; i < 7; i++) {
-
             LocalDate date = monday.plusDays(i);
+            List<String> selected = moodEntries.get(date);
 
-            String emotion = moodEntries.get(date);
-
-            if (emotion != null && counts.containsKey(emotion)) {
-
-                counts.put(
-                    emotion,
-                    counts.get(emotion) + 1
-                );
+            if (selected != null) {
+                for (String emotion : selected) {
+                    String category = getStatisticsCategory(emotion);
+                    counts.put(
+                            category,
+                            counts.getOrDefault(category, 0) + 1
+                    );
+                }
             }
         }
 
-        for (String emotion : emotions) {
+        int maxCount = 0;
 
-            int count = counts.get(emotion);
+        for (int count : counts.values()) {
+            maxCount = Math.max(maxCount, count);
+        }
 
-            JPanel row = new JPanel(
-                new BorderLayout(7, 0)
-            );
+        final int chartMaxCount = maxCount;
 
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+
+            String emotion = entry.getKey();
+            int count = entry.getValue();
+
+            JPanel row = new JPanel(new BorderLayout(7, 0));
             row.setOpaque(false);
             row.setMaximumSize(new Dimension(190, 28));
 
             JLabel name = new JLabel(emotion);
-
-            name.setFont(
-                new Font("Arial", Font.PLAIN, 11)
-            );
-
+            name.setFont(new Font("Arial", Font.PLAIN, 11));
             name.setForeground(DEEP_PLUM);
 
-            JLabel number = new JLabel(
-                String.valueOf(count)
-            );
-
-            number.setFont(
-                new Font("Arial", Font.BOLD, 11)
-            );
-
+            JLabel number = new JLabel(String.valueOf(count));
+            number.setFont(new Font("Arial", Font.BOLD, 11));
             number.setForeground(DEEP_PLUM);
 
             JPanel bar = new JPanel() {
-
                 @Override
                 protected void paintComponent(Graphics g) {
 
                     Graphics2D g2 = (Graphics2D) g.create();
 
                     g2.setRenderingHint(
-                        RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON
+                            RenderingHints.KEY_ANTIALIASING,
+                            RenderingHints.VALUE_ANTIALIAS_ON
                     );
 
                     int width = getWidth();
                     int height = getHeight();
 
-                    g2.setColor(
-                        new Color(225, 218, 240, 180)
-                    );
+                    g2.setColor(new Color(225, 218, 240, 180));
+                    g2.fillRoundRect(0, 0, width, height, 12, 12);
 
-                    g2.fillRoundRect(
-                        0, 0, width, height, 12, 12
-                    );
-
-                    if (count > 0) {
+                    if (count > 0 && chartMaxCount > 0) {
 
                         int fillWidth = Math.max(
-                            5,
-                            (int) (width * count / 7.0)
+                                5,
+                                (int) (width * count / (double) chartMaxCount)
                         );
 
-                        Color emotionColor =
-                            getEmotionColor(emotion);
+                        Color emotionColor = getEmotionColor(emotion);
 
-                        GradientPaint gradient = new GradientPaint(
-                            0, 0,
-                            emotionColor.brighter(),
-                            fillWidth, height,
-                            emotionColor
-                        );
-
-                        g2.setPaint(gradient);
+                        g2.setPaint(new GradientPaint(
+                                0, 0,
+                                emotionColor.brighter(),
+                                fillWidth, height,
+                                emotionColor
+                        ));
 
                         g2.fillRoundRect(
-                            0, 0,
-                            fillWidth,
-                            height,
-                            12, 12
-                        );
-
-                        g2.setColor(
-                            new Color(255, 255, 255, 150)
-                        );
-
-                        g2.drawRoundRect(
-                            1, 1,
-                            Math.max(1, fillWidth - 2),
-                            height - 3,
-                            12, 12
+                                0, 0, fillWidth, height, 12, 12
                         );
                     }
 
@@ -946,7 +743,7 @@ public class CalendarPanel extends JPanel {
             };
 
             bar.setOpaque(false);
-            bar.setPreferredSize(new Dimension(80, 9));
+            bar.setPreferredSize(new Dimension(65, 9));
 
             JPanel middle = new JPanel(new BorderLayout());
             middle.setOpaque(false);
@@ -957,7 +754,7 @@ public class CalendarPanel extends JPanel {
             row.add(number, BorderLayout.EAST);
 
             weeklyChartPanel.add(row);
-            weeklyChartPanel.add(Box.createVerticalStrut(9));
+            weeklyChartPanel.add(Box.createVerticalStrut(7));
         }
 
         weeklyChartPanel.revalidate();
@@ -972,10 +769,7 @@ public class CalendarPanel extends JPanel {
 
         recentEntriesPanel.removeAll();
 
-        List<LocalDate> dates = new ArrayList<>(
-            moodEntries.keySet()
-        );
-
+        List<LocalDate> dates = new ArrayList<>(moodEntries.keySet());
         dates.sort(Comparator.reverseOrder());
 
         int shown = 0;
@@ -986,22 +780,17 @@ public class CalendarPanel extends JPanel {
                 break;
             }
 
-            String emotion = moodEntries.get(date);
+            List<String> selected = moodEntries.get(date);
+            String display = String.join(", ", selected);
 
             JButton entryButton = new GlassEntryButton(
-                date.format(
-                    DateTimeFormatter.ofPattern("MMM d")
-                ),
-                emotion,
-                getEmotionColor(emotion)
+                    date.format(DateTimeFormatter.ofPattern("MMM d")),
+                    display,
+                    blendEmotionColors(selected)
             );
 
             entryButton.addActionListener(e -> openJournal(date));
-
-            entryButton.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, 48)
-            );
-
+            entryButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
             entryButton.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             recentEntriesPanel.add(entryButton);
@@ -1011,25 +800,15 @@ public class CalendarPanel extends JPanel {
         }
 
         if (shown == 0) {
-
             JLabel empty = new JLabel("No journal entries yet.");
-
-            empty.setFont(
-                new Font("Arial", Font.ITALIC, 11)
-            );
-
+            empty.setFont(new Font("Arial", Font.ITALIC, 11));
             empty.setForeground(MAUVE);
-
             recentEntriesPanel.add(empty);
         }
 
         recentEntriesPanel.revalidate();
         recentEntriesPanel.repaint();
     }
-
-    // =========================================
-    // REFLECTION QUOTES
-    // =========================================
 
     private void updateReflection() {
 
@@ -1043,37 +822,26 @@ public class CalendarPanel extends JPanel {
             "Every feeling is part of your journey."
         };
 
-        int index = LocalDate.now().getDayOfYear()
-            % quotes.length;
-
+        int index = LocalDate.now().getDayOfYear() % quotes.length;
         quoteLabel.setText("\"" + quotes[index] + "\"");
     }
-
-    // =========================================
-    // OPEN JOURNAL
-    // =========================================
 
     private void openJournal(LocalDate date) {
 
         selectedDate = date;
-
-        // Update preview before opening the editor.
         updateCalendar();
         updateSelectedDatePreview();
 
         JournalEditor editor = new JournalEditor(date);
 
-        editor.addWindowListener(
-            new WindowAdapter() {
-
-                @Override
-                public void windowClosed(WindowEvent e) {
-                    loadMoodEntries();
-                    updateCalendar();
-                    refreshDashboard();
-                }
+        editor.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                loadMoodEntries();
+                updateCalendar();
+                refreshDashboard();
             }
-        );
+        });
 
         editor.setVisible(true);
     }
@@ -1087,65 +855,53 @@ public class CalendarPanel extends JPanel {
         datesPanel.removeAll();
 
         monthLabel.setText(
-            currentMonth.getMonth().getDisplayName(
-                java.time.format.TextStyle.FULL,
-                Locale.ENGLISH
-            ) + " " + currentMonth.getYear()
+                currentMonth.getMonth().getDisplayName(
+                        java.time.format.TextStyle.FULL,
+                        Locale.ENGLISH
+                ) + " " + currentMonth.getYear()
         );
 
         LocalDate firstDay = currentMonth.atDay(1);
-
-        int startingDay =
-            firstDay.getDayOfWeek().getValue() % 7;
-
+        int startingDay = firstDay.getDayOfWeek().getValue() % 7;
         int daysInMonth = currentMonth.lengthOfMonth();
 
         LocalDate today = LocalDate.now();
 
         for (int i = 0; i < startingDay; i++) {
-
             JPanel empty = new JPanel();
             empty.setOpaque(false);
-
             datesPanel.add(empty);
         }
 
         for (int day = 1; day <= daysInMonth; day++) {
 
             LocalDate date = currentMonth.atDay(day);
+            RoundedDateButton button = new RoundedDateButton(String.valueOf(day));
 
-            RoundedDateButton button =
-                new RoundedDateButton(String.valueOf(day));
+            List<String> selected = moodEntries.get(date);
 
-            button.setBackground(
-                getEmotionColor(moodEntries.get(date))
-            );
+            Color dateColor = selected == null || selected.isEmpty()
+                    ? new Color(255, 255, 255, 175)
+                    : blendEmotionColors(selected);
 
-            button.setHasMood(
-                moodEntries.containsKey(date)
-            );
-
+            button.setBackground(dateColor);
+            button.setHasMood(selected != null && !selected.isEmpty());
             button.setToday(date.equals(today));
             button.setSelectedDate(date.equals(selectedDate));
 
-            String emotion = moodEntries.get(date);
-
             button.setToolTipText(
-                emotion == null
-                ? date.toString()
-                : date + " • " + emotion
+                    selected == null || selected.isEmpty()
+                    ? date.toString()
+                    : date + " • " + String.join(", ", selected)
             );
 
             button.addActionListener(e -> openJournal(date));
-
             datesPanel.add(button);
         }
 
         while (datesPanel.getComponentCount() < 42) {
-
             JPanel empty = new JPanel();
             empty.setOpaque(false);
-
             datesPanel.add(empty);
         }
 
@@ -1154,7 +910,7 @@ public class CalendarPanel extends JPanel {
     }
 
     // =========================================
-    // EMOTION COLOR LOOKUP
+    // EMOTION COLOR LOOKUP AND COLOR BLENDING
     // =========================================
 
     private Color getEmotionColor(String emotion) {
@@ -1163,29 +919,64 @@ public class CalendarPanel extends JPanel {
             return new Color(255, 255, 255, 175);
         }
 
-        switch (emotion) {
-            case "Happy": return HAPPY_COLOR;
-            case "Sad": return SAD_COLOR;
-            case "Tired": return TIRED_COLOR;
-            case "Envy": return ENVY_COLOR;
-            case "Fear": return FEAR_COLOR;
-            case "Angry": return ANGRY_COLOR;
-            default: return BLUSH;
+        switch (emotion.toLowerCase(Locale.ROOT)) {
+            case "happy":
+                return HAPPY_COLOR;
+            case "sad":
+                return SAD_COLOR;
+            case "tired":
+                return TIRED_COLOR;
+            case "envy":
+                return ENVY_COLOR;
+            case "fear":
+                return FEAR_COLOR;
+            case "angry":
+                return ANGRY_COLOR;
+            case "others":
+                return MAUVE;
+            default:
+                // Custom emotion names use the Others color.
+                return MAUVE;
         }
     }
 
-    // =========================================
-    // LABEL HELPERS
-    // =========================================
+    private Color blendEmotionColors(List<String> selectedEmotions) {
+
+        if (selectedEmotions == null || selectedEmotions.isEmpty()) {
+            return new Color(255, 255, 255, 175);
+        }
+
+        int red = 0;
+        int green = 0;
+        int blue = 0;
+        int validColors = 0;
+
+        for (String emotion : selectedEmotions) {
+
+            Color color = getEmotionColor(emotion);
+
+            red += color.getRed();
+            green += color.getGreen();
+            blue += color.getBlue();
+
+            validColors++;
+        }
+
+        if (validColors == 0) {
+            return new Color(255, 255, 255, 175);
+        }
+
+        return new Color(
+                red / validColors,
+                green / validColors,
+                blue / validColors
+        );
+    }
 
     private JLabel createTitle(String text) {
 
         JLabel label = new JLabel(text);
-
-        label.setFont(
-            new Font("Arial", Font.BOLD, 16)
-        );
-
+        label.setFont(new Font("Arial", Font.BOLD, 16));
         label.setForeground(DEEP_PLUM);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1195,11 +986,7 @@ public class CalendarPanel extends JPanel {
     private JLabel createSmallLabel(String text) {
 
         JLabel label = new JLabel(text);
-
-        label.setFont(
-            new Font("Arial", Font.BOLD, 9)
-        );
-
+        label.setFont(new Font("Arial", Font.BOLD, 9));
         label.setForeground(MAUVE);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1209,11 +996,7 @@ public class CalendarPanel extends JPanel {
     private JLabel createBigNumber(String text) {
 
         JLabel label = new JLabel(text);
-
-        label.setFont(
-            new Font("Arial", Font.BOLD, 30)
-        );
-
+        label.setFont(new Font("Arial", Font.BOLD, 30));
         label.setForeground(PURPLE);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1223,11 +1006,7 @@ public class CalendarPanel extends JPanel {
     private JLabel createInfoLabel(String text) {
 
         JLabel label = new JLabel(text);
-
-        label.setFont(
-            new Font("Arial", Font.BOLD, 14)
-        );
-
+        label.setFont(new Font("Arial", Font.BOLD, 14));
         label.setForeground(DEEP_PLUM);
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -1235,30 +1014,21 @@ public class CalendarPanel extends JPanel {
     }
 
     // =========================================
-    // NEW: MOOD DISTRIBUTION DONUT CHART
+    // MOOD DISTRIBUTION DONUT CHART
     // =========================================
 
     private class MoodDistributionPanel extends JPanel {
 
-        private Map<String, Integer> counts = new HashMap<>();
+        private Map<String, Integer> counts = new LinkedHashMap<>();
         private int total = 0;
 
         public MoodDistributionPanel() {
             setOpaque(false);
-
-            for (String emotion : emotions) {
-                counts.put(emotion, 0);
-            }
         }
 
-        public void setCounts(
-            Map<String, Integer> newCounts,
-            int newTotal
-        ) {
-
-            counts = new HashMap<>(newCounts);
+        public void setCounts(Map<String, Integer> newCounts, int newTotal) {
+            counts = new LinkedHashMap<>(newCounts);
             total = newTotal;
-
             repaint();
         }
 
@@ -1268,16 +1038,12 @@ public class CalendarPanel extends JPanel {
             super.paintComponent(g);
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
             );
 
-            int size = Math.min(
-                getHeight() - 8,
-                getWidth() - 35
-            );
+            int size = Math.min(getHeight() - 8, getWidth() - 35);
 
             if (size <= 0) {
                 g2.dispose();
@@ -1290,94 +1056,57 @@ public class CalendarPanel extends JPanel {
             double startAngle = 90;
 
             if (total == 0) {
-
-                g2.setColor(
-                    new Color(225, 218, 240, 210)
-                );
-
-                g2.fill(new Ellipse2D.Double(
-                    x, y, size, size
-                ));
-
+                g2.setColor(new Color(225, 218, 240, 210));
+                g2.fill(new Ellipse2D.Double(x, y, size, size));
             } else {
+                for (Map.Entry<String, Integer> entry : counts.entrySet()) {
 
-                for (String emotion : emotions) {
-
-                    int count = counts.getOrDefault(
-                        emotion, 0
-                    );
+                    int count = entry.getValue();
 
                     if (count <= 0) {
                         continue;
                     }
 
-                    double extent =
-                        count / (double) total * 360.0;
+                    double extent = count / (double) total * 360.0;
 
-                    g2.setColor(getEmotionColor(emotion));
-
-                    g2.fill(
-                        new Arc2D.Double(
-                            x, y,
-                            size, size,
-                            startAngle,
-                            -extent,
-                            Arc2D.PIE
-                        )
-                    );
+                    g2.setColor(getEmotionColor(entry.getKey()));
+                    g2.fill(new Arc2D.Double(
+                            x, y, size, size,
+                            startAngle, -extent, Arc2D.PIE
+                    ));
 
                     startAngle -= extent;
                 }
             }
 
-            // CENTER HOLE
-
             int holeSize = (int) (size * 0.57);
-
             int holeX = x + (size - holeSize) / 2;
             int holeY = y + (size - holeSize) / 2;
 
             g2.setColor(new Color(255, 252, 252, 245));
-
-            g2.fillOval(
-                holeX,
-                holeY,
-                holeSize,
-                holeSize
-            );
-
-            // CENTER TEXT
+            g2.fillOval(holeX, holeY, holeSize, holeSize);
 
             String totalText = String.valueOf(total);
-
-            g2.setFont(
-                new Font("Arial", Font.BOLD, 18)
-            );
-
+            g2.setFont(new Font("Arial", Font.BOLD, 18));
             g2.setColor(DEEP_PLUM);
 
             FontMetrics fm = g2.getFontMetrics();
-
             g2.drawString(
-                totalText,
-                getWidth() / 2 - fm.stringWidth(totalText) / 2,
-                getHeight() / 2 + 2
+                    totalText,
+                    getWidth() / 2 - fm.stringWidth(totalText) / 2,
+                    getHeight() / 2 + 2
             );
 
-            g2.setFont(
-                new Font("Arial", Font.PLAIN, 9)
-            );
-
+            g2.setFont(new Font("Arial", Font.PLAIN, 9));
             g2.setColor(MAUVE);
 
-            String subtitle = "entries";
-
+            String subtitle = "moods";
             fm = g2.getFontMetrics();
 
             g2.drawString(
-                subtitle,
-                getWidth() / 2 - fm.stringWidth(subtitle) / 2,
-                getHeight() / 2 + 16
+                    subtitle,
+                    getWidth() / 2 - fm.stringWidth(subtitle) / 2,
+                    getHeight() / 2 + 16
             );
 
             g2.dispose();
@@ -1391,137 +1120,54 @@ public class CalendarPanel extends JPanel {
     private class GlassCard extends JPanel {
 
         public GlassCard() {
-
             setOpaque(false);
-
-            setBorder(
-                BorderFactory.createEmptyBorder(
-                    17, 15, 17, 15
-                )
-            );
+            setBorder(BorderFactory.createEmptyBorder(17, 15, 17, 15));
         }
 
         @Override
         protected void paintComponent(Graphics g) {
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
             );
 
             int width = getWidth();
             int height = getHeight();
 
-            // SOFT SHADOW
-
             g2.setColor(new Color(55, 42, 86, 35));
-
-            g2.fillRoundRect(
-                3, 6,
-                width - 7,
-                height - 9,
-                30, 30
-            );
-
-            // OUTER GLOW
-
-            g2.setColor(new Color(194, 176, 239, 25));
-
-            g2.setStroke(new BasicStroke(5f));
-
-            g2.drawRoundRect(
-                2, 2,
-                width - 7,
-                height - 9,
-                30, 30
-            );
-
-            // GLASS GRADIENT
+            g2.fillRoundRect(3, 6, width - 7, height - 9, 30, 30);
 
             GradientPaint glass = new GradientPaint(
-                0, 0,
-                new Color(255, 255, 255, 205),
-                width, height,
-                new Color(230, 220, 246, 155)
+                    0, 0,
+                    new Color(255, 255, 255, 205),
+                    width, height,
+                    new Color(230, 220, 246, 155)
             );
 
             g2.setPaint(glass);
-
-            g2.fillRoundRect(
-                0, 0,
-                width - 6,
-                height - 8,
-                29, 29
-            );
-
-            // TOP GLASS HIGHLIGHT
+            g2.fillRoundRect(0, 0, width - 6, height - 8, 29, 29);
 
             GradientPaint highlight = new GradientPaint(
-                0, 0,
-                new Color(255, 255, 255, 115),
-                0, height / 2,
-                new Color(255, 255, 255, 0)
+                    0, 0,
+                    new Color(255, 255, 255, 115),
+                    0, height / 2,
+                    new Color(255, 255, 255, 0)
             );
 
             g2.setPaint(highlight);
-
-            g2.fillRoundRect(
-                3, 3,
-                width - 12,
-                height / 2,
-                25, 25
-            );
-
-            // OUTER WHITE BORDER
+            g2.fillRoundRect(3, 3, width - 12, height / 2, 25, 25);
 
             g2.setColor(new Color(255, 255, 255, 220));
-
             g2.setStroke(new BasicStroke(1.7f));
-
-            g2.drawRoundRect(
-                1, 1,
-                width - 8,
-                height - 10,
-                29, 29
-            );
-
-            // INNER LAVENDER BORDER
+            g2.drawRoundRect(1, 1, width - 8, height - 10, 29, 29);
 
             g2.setColor(new Color(194, 176, 239, 100));
-
             g2.setStroke(new BasicStroke(1f));
-
-            g2.drawRoundRect(
-                4, 4,
-                width - 14,
-                height - 16,
-                25, 25
-            );
-
-            // SMALL TOP REFLECTION
-
-            g2.setColor(new Color(255, 255, 255, 115));
-
-            g2.setStroke(
-                new BasicStroke(
-                    2f,
-                    BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND
-                )
-            );
-
-            g2.drawArc(
-                15, 5,
-                width - 35,
-                28,
-                10,
-                150
-            );
+            g2.drawRoundRect(4, 4, width - 14, height - 16, 25, 25);
 
             g2.dispose();
-
             super.paintComponent(g);
         }
     }
@@ -1541,20 +1187,14 @@ public class CalendarPanel extends JPanel {
 
             setFont(new Font("Arial", Font.BOLD, 32));
             setForeground(PURPLE);
-
             setFocusPainted(false);
             setBorderPainted(false);
             setContentAreaFilled(false);
             setOpaque(false);
-
-            setCursor(
-                new Cursor(Cursor.HAND_CURSOR)
-            );
-
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
             setPreferredSize(new Dimension(49, 45));
 
             addMouseListener(new MouseAdapter() {
-
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     hovering = true;
@@ -1586,84 +1226,43 @@ public class CalendarPanel extends JPanel {
         protected void paintComponent(Graphics g) {
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
             );
 
             int w = getWidth();
             int h = getHeight();
-
             int inset = pressed ? 3 : 1;
 
-            // SHADOW
-
             g2.setColor(new Color(69, 48, 100, 35));
+            g2.fillRoundRect(inset + 1, inset + 3, w - 7, h - 7, 22, 22);
 
-            g2.fillRoundRect(
-                inset + 1,
-                inset + 3,
-                w - 7,
-                h - 7,
-                22, 22
-            );
+            g2.setPaint(new GradientPaint(
+                    0, 0,
+                    hovering ? new Color(255, 255, 255, 245)
+                            : new Color(255, 255, 255, 205),
+                    w, h,
+                    hovering ? new Color(207, 194, 245, 230)
+                            : new Color(229, 219, 247, 180)
+            ));
 
-            // GLASS BUTTON
+            g2.fillRoundRect(inset, inset, w - 7, h - 8, 22, 22);
 
-            GradientPaint gradient = new GradientPaint(
-                0, 0,
-                hovering
-                    ? new Color(255, 255, 255, 245)
-                    : new Color(255, 255, 255, 205),
-                w, h,
-                hovering
-                    ? new Color(207, 194, 245, 230)
-                    : new Color(229, 219, 247, 180)
-            );
-
-            g2.setPaint(gradient);
-
-            g2.fillRoundRect(
-                inset,
-                inset,
-                w - 7,
-                h - 8,
-                22, 22
-            );
-
-            // BORDER
-
-            g2.setColor(
-                hovering
-                    ? new Color(255, 255, 255, 255)
-                    : new Color(255, 255, 255, 205)
-            );
-
+            g2.setColor(new Color(255, 255, 255, 220));
             g2.setStroke(new BasicStroke(1.6f));
-
-            g2.drawRoundRect(
-                inset,
-                inset,
-                w - 7,
-                h - 8,
-                22, 22
-            );
-
-            // ARROW
+            g2.drawRoundRect(inset, inset, w - 7, h - 8, 22, 22);
 
             g2.setFont(getFont());
             g2.setColor(PURPLE);
 
             FontMetrics fm = g2.getFontMetrics();
-
             String text = getText();
 
             int x = (w - fm.stringWidth(text)) / 2;
             int y = (h - fm.getHeight()) / 2 + fm.getAscent() - 2;
 
             g2.drawString(text, x, y);
-
             g2.dispose();
         }
     }
@@ -1677,14 +1276,12 @@ public class CalendarPanel extends JPanel {
         private final String dateText;
         private final String emotion;
         private final Color emotionColor;
-
         private boolean hovering = false;
 
         public GlassEntryButton(
-            String dateText,
-            String emotion,
-            Color emotionColor
-        ) {
+                String dateText,
+                String emotion,
+                Color emotionColor) {
 
             this.dateText = dateText;
             this.emotion = emotion;
@@ -1695,15 +1292,10 @@ public class CalendarPanel extends JPanel {
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
-
-            setCursor(
-                new Cursor(Cursor.HAND_CURSOR)
-            );
-
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
             setPreferredSize(new Dimension(180, 48));
 
             addMouseListener(new MouseAdapter() {
-
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     hovering = true;
@@ -1722,100 +1314,49 @@ public class CalendarPanel extends JPanel {
         protected void paintComponent(Graphics g) {
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
             );
 
             int w = getWidth();
             int h = getHeight();
 
-            // SHADOW
-
             g2.setColor(new Color(65, 45, 90, 25));
+            g2.fillRoundRect(2, 4, w - 5, h - 6, 18, 18);
 
-            g2.fillRoundRect(
-                2, 4,
-                w - 5,
-                h - 6,
-                18, 18
-            );
+            g2.setPaint(new GradientPaint(
+                    0, 0,
+                    new Color(255, 255, 255, 225),
+                    w, h,
+                    new Color(226, 216, 244, 175)
+            ));
 
-            // GLASS SURFACE
-
-            GradientPaint gradient = new GradientPaint(
-                0, 0,
-                new Color(255, 255, 255, 225),
-                w, h,
-                new Color(226, 216, 244, 175)
-            );
-
-            g2.setPaint(gradient);
-
-            g2.fillRoundRect(
-                0, 0,
-                w - 5,
-                h - 7,
-                18, 18
-            );
-
-            // EMOTION ACCENT
+            g2.fillRoundRect(0, 0, w - 5, h - 7, 18, 18);
 
             g2.setColor(emotionColor);
-
-            g2.fillRoundRect(
-                5, 9,
-                5,
-                h - 25,
-                8, 8
-            );
-
-            // BORDER
+            g2.fillRoundRect(5, 9, 5, h - 25, 8, 8);
 
             g2.setColor(new Color(255, 255, 255, 220));
-
             g2.setStroke(new BasicStroke(1.3f));
-
-            g2.drawRoundRect(
-                1, 1,
-                w - 7,
-                h - 9,
-                18, 18
-            );
-
-            // TEXT
+            g2.drawRoundRect(1, 1, w - 7, h - 9, 18, 18);
 
             g2.setColor(DEEP_PLUM);
-
-            g2.setFont(
-                new Font("Arial", Font.BOLD, 12)
-            );
-
+            g2.setFont(new Font("Arial", Font.BOLD, 12));
             g2.drawString(dateText, 17, 20);
 
-            g2.setFont(
-                new Font("Arial", Font.PLAIN, 11)
-            );
-
+            g2.setFont(new Font("Arial", Font.PLAIN, 10));
             g2.setColor(PURPLE);
 
-            g2.drawString(emotion, 17, 36);
+            String display = emotion.length() > 27
+                    ? emotion.substring(0, 24) + "..."
+                    : emotion;
 
-            // HOVER HIGHLIGHT
+            g2.drawString(display, 17, 36);
 
             if (hovering) {
-
-                g2.setColor(
-                    new Color(255, 255, 255, 75)
-                );
-
-                g2.fillRoundRect(
-                    2, 2,
-                    w - 9,
-                    h / 2,
-                    16, 16
-                );
+                g2.setColor(new Color(255, 255, 255, 75));
+                g2.fillRoundRect(2, 2, w - 9, h / 2, 16, 16);
             }
 
             g2.dispose();
@@ -1832,35 +1373,23 @@ public class CalendarPanel extends JPanel {
         private boolean selectedDate;
         private boolean hovering = false;
         private boolean pressed = false;
-
-        // NEW: INDICATES WHETHER THE DATE HAS A MOOD
         private boolean hasMood = false;
 
-        private Color moodColor = new Color(
-            255, 255, 255, 180
-        );
+        private Color moodColor = new Color(255, 255, 255, 180);
 
         public RoundedDateButton(String text) {
 
             super(text);
 
-            setFont(
-                new Font("Arial", Font.BOLD, 17)
-            );
-
+            setFont(new Font("Arial", Font.BOLD, 17));
             setForeground(DEEP_PLUM);
-
             setFocusPainted(false);
             setBorderPainted(false);
             setContentAreaFilled(false);
             setOpaque(false);
-
-            setCursor(
-                new Cursor(Cursor.HAND_CURSOR)
-            );
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
 
             addMouseListener(new MouseAdapter() {
-
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     hovering = true;
@@ -1905,7 +1434,6 @@ public class CalendarPanel extends JPanel {
             selectedDate = value;
         }
 
-        // NEW: SET MOOD INDICATOR
         public void setHasMood(boolean value) {
             hasMood = value;
         }
@@ -1914,245 +1442,120 @@ public class CalendarPanel extends JPanel {
         protected void paintComponent(Graphics g) {
 
             Graphics2D g2 = (Graphics2D) g.create();
-
             g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
             );
 
             int width = getWidth();
             int height = getHeight();
-
             int inset = pressed ? 4 : 1;
 
-            // =================================
-            // SELECTED DATE PURPLE GLOW
-            // =================================
-
             if (selectedDate) {
-
-                g2.setColor(
-                    new Color(142, 138, 217, 65)
-                );
-
+                g2.setColor(new Color(142, 138, 217, 65));
                 g2.setStroke(new BasicStroke(6f));
-
-                g2.drawRoundRect(
-                    1, 1,
-                    width - 5,
-                    height - 7,
-                    21, 21
-                );
+                g2.drawRoundRect(1, 1, width - 5, height - 7, 21, 21);
             }
 
-            // =================================
-            // SOFT SHADOW
-            // =================================
-
-            g2.setColor(
-                new Color(59, 43, 88, hovering ? 45 : 28)
-            );
-
+            g2.setColor(new Color(59, 43, 88, hovering ? 45 : 28));
             g2.fillRoundRect(
-                inset + 2,
-                inset + 5,
-                width - 7,
-                height - 10,
-                20, 20
+                    inset + 2, inset + 5,
+                    width - 7, height - 10,
+                    20, 20
             );
-
-            // =================================
-            // SELECTED DATE GRADIENT
-            // =================================
 
             if (selectedDate) {
-
-                GradientPaint selectedGradient =
-                    new GradientPaint(
+                g2.setPaint(new GradientPaint(
                         0, 0,
                         new Color(173, 127, 255),
                         width, height,
                         new Color(115, 92, 220)
-                    );
-
-                g2.setPaint(selectedGradient);
-
+                ));
             } else {
-
                 Color base = moodColor;
 
                 if (hovering) {
                     base = new Color(
-                        Math.min(255, base.getRed() + 18),
-                        Math.min(255, base.getGreen() + 18),
-                        Math.min(255, base.getBlue() + 18),
-                        base.getAlpha()
+                            Math.min(255, base.getRed() + 18),
+                            Math.min(255, base.getGreen() + 18),
+                            Math.min(255, base.getBlue() + 18),
+                            base.getAlpha()
                     );
                 }
 
-                GradientPaint glass = new GradientPaint(
-                    0, 0,
-                    new Color(
-                        Math.min(255, base.getRed() + 25),
-                        Math.min(255, base.getGreen() + 25),
-                        Math.min(255, base.getBlue() + 25),
-                        235
-                    ),
-                    width, height,
-                    new Color(
-                        base.getRed(),
-                        base.getGreen(),
-                        base.getBlue(),
-                        190
-                    )
-                );
-
-                g2.setPaint(glass);
+                g2.setPaint(new GradientPaint(
+                        0, 0,
+                        new Color(
+                                Math.min(255, base.getRed() + 25),
+                                Math.min(255, base.getGreen() + 25),
+                                Math.min(255, base.getBlue() + 25),
+                                235
+                        ),
+                        width, height,
+                        new Color(
+                                base.getRed(),
+                                base.getGreen(),
+                                base.getBlue(),
+                                190
+                        )
+                ));
             }
 
             g2.fillRoundRect(
-                inset,
-                inset,
-                width - 6,
-                height - 10,
-                20, 20
+                    inset, inset,
+                    width - 6, height - 10,
+                    20, 20
             );
 
-            // =================================
-            // TOP GLASS REFLECTION
-            // =================================
-
-            GradientPaint highlight = new GradientPaint(
-                0, 0,
-                new Color(255, 255, 255, 135),
-                0, height / 2,
-                new Color(255, 255, 255, 0)
-            );
-
-            g2.setPaint(highlight);
+            g2.setPaint(new GradientPaint(
+                    0, 0,
+                    new Color(255, 255, 255, 135),
+                    0, height / 2,
+                    new Color(255, 255, 255, 0)
+            ));
 
             g2.fillRoundRect(
-                inset + 2,
-                inset + 2,
-                width - 10,
-                height / 2,
-                17, 17
+                    inset + 2, inset + 2,
+                    width - 10, height / 2,
+                    17, 17
             );
 
-            // =================================
-            // WHITE GLASS BORDER
-            // =================================
-
-            g2.setColor(
-                selectedDate
-                    ? new Color(255, 255, 255, 235)
-                    : new Color(255, 255, 255, 225)
-            );
-
+            g2.setColor(new Color(255, 255, 255, 225));
             g2.setStroke(new BasicStroke(1.6f));
-
             g2.drawRoundRect(
-                inset,
-                inset,
-                width - 6,
-                height - 10,
-                20, 20
+                    inset, inset,
+                    width - 6, height - 10,
+                    20, 20
             );
-
-            // =================================
-            // TODAY CYAN/PURPLE ACCENT
-            // =================================
 
             if (today && !selectedDate) {
-
                 g2.setColor(CYAN);
-
                 g2.setStroke(new BasicStroke(2.2f));
-
-                g2.drawRoundRect(
-                    3, 3,
-                    width - 10,
-                    height - 14,
-                    17, 17
-                );
+                g2.drawRoundRect(3, 3, width - 10, height - 14, 17, 17);
             }
 
-            // =================================
-            // DATE NUMBER
-            // =================================
-
             g2.setFont(getFont());
-
-            g2.setColor(
-                selectedDate
-                    ? Color.WHITE
-                    : DEEP_PLUM
-            );
+            g2.setColor(selectedDate ? Color.WHITE : DEEP_PLUM);
 
             FontMetrics fm = g2.getFontMetrics();
-
             String text = getText();
 
             int x = (width - fm.stringWidth(text)) / 2;
-
-            int y = (height - fm.getHeight()) / 2
-                + fm.getAscent() - 3;
+            int y = (height - fm.getHeight()) / 2 + fm.getAscent() - 3;
 
             g2.drawString(text, x, y);
 
-            // =================================
-            // TODAY INDICATOR
-            // =================================
-
             if (today) {
-
-                g2.setColor(
-                    selectedDate ? Color.WHITE : PURPLE
-                );
-
-                g2.fillOval(
-                    width / 2 - 3,
-                    height - 18,
-                    6, 6
-                );
+                g2.setColor(selectedDate ? Color.WHITE : PURPLE);
+                g2.fillOval(width / 2 - 3, height - 18, 6, 6);
             }
 
-            // =================================
-            // NEW: MOOD INDICATOR DOT
-            // =================================
-
             if (hasMood) {
-
-                g2.setColor(
-                    selectedDate
-                        ? Color.WHITE
-                        : getEmotionDotColor()
-                );
-
-                g2.fillOval(
-                    width / 2 - 2,
-                    height - 10,
-                    5, 5
-                );
-
-                g2.setColor(
-                    new Color(255, 255, 255, 200)
-                );
-
-                g2.setStroke(new BasicStroke(0.8f));
-
-                g2.drawOval(
-                    width / 2 - 2,
-                    height - 10,
-                    5, 5
-                );
+                g2.setColor(selectedDate ? Color.WHITE : moodColor.darker());
+                g2.fillOval(width / 2 - 2, height - 10, 5, 5);
             }
 
             g2.dispose();
-        }
-
-        private Color getEmotionDotColor() {
-            return moodColor.darker();
         }
     }
 
@@ -2166,50 +1569,29 @@ public class CalendarPanel extends JPanel {
         super.paintComponent(g);
 
         Graphics2D g2 = (Graphics2D) g.create();
-
         g2.setRenderingHint(
-            RenderingHints.KEY_ANTIALIASING,
-            RenderingHints.VALUE_ANTIALIAS_ON
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
         );
 
         int width = getWidth();
         int height = getHeight();
 
         GradientPaint gradient = new GradientPaint(
-            0, 0,
-            new Color(255, 239, 237),
-            width, height,
-            new Color(205, 194, 239)
+                0, 0,
+                new Color(255, 239, 237),
+                width, height,
+                new Color(205, 194, 239)
         );
 
         g2.setPaint(gradient);
-
-        g2.fillRect(
-            0, 0,
-            width, height
-        );
-
-        // SOFT PINK AMBIENT LIGHT
+        g2.fillRect(0, 0, width, height);
 
         g2.setColor(new Color(255, 255, 255, 30));
-
-        g2.fillOval(
-            -100,
-            -100,
-            350,
-            350
-        );
-
-        // LAVENDER AMBIENT LIGHT
+        g2.fillOval(-100, -100, 350, 350);
 
         g2.setColor(new Color(174, 157, 231, 25));
-
-        g2.fillOval(
-            width - 300,
-            height - 300,
-            400,
-            400
-        );
+        g2.fillOval(width - 300, height - 300, 400, 400);
 
         g2.dispose();
     }
